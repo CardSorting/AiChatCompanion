@@ -1,21 +1,18 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
-import { ConfigureCharacter } from "@/components/chat/configure-character";
-import { CharacterSelector } from "@/components/chat/character-selector";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Message, ConfigureCharacterRequest, Config } from "@shared/schema";
-import { useEffect, useRef, useState } from "react";
+import type { Message, Config } from "@shared/schema";
+import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
 
 export default function Chat() {
   const { toast } = useToast();
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const [location] = useLocation();
-  const [showCharacterSelector, setShowCharacterSelector] = useState(false);
-  const isNewCharacter = location.includes("?new=true");
+  const [_, setLocation] = useLocation();
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({ 
     queryKey: ["/api/messages"],
@@ -25,33 +22,6 @@ export default function Chat() {
   const { data: config, isLoading: configLoading } = useQuery<null | Config>({
     queryKey: ["/api/config"],
     staleTime: 0,
-  });
-
-  const { data: characters, isLoading: charactersLoading } = useQuery<Config[]>({
-    queryKey: ["/api/characters"]
-  });
-
-  const configMutation = useMutation({
-    mutationFn: async (data: ConfigureCharacterRequest) => {
-      const res = await apiRequest("POST", "/api/config", data);
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/config"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
-      setShowCharacterSelector(false);
-      toast({
-        title: "Character selected",
-        description: "You can now start chatting!",
-      });
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to select character",
-      });
-    },
   });
 
   const messageMutation = useMutation({
@@ -75,28 +45,13 @@ export default function Chat() {
     messageMutation.mutate(content);
   };
 
-  const handleConfigSubmit = (data: ConfigureCharacterRequest) => {
-    configMutation.mutate(data);
-  };
-
-  const handleCharacterSelect = (character: Config) => {
-    configMutation.mutate({
-      characterName: character.characterName,
-      userName: "User",
-      background: character.background ?? undefined,
-      personality: character.personality ?? undefined,
-      goals: character.goals ?? undefined,
-      relationships: character.relationships ?? undefined,
-    });
-  };
-
   useEffect(() => {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
     }
   }, [messages]);
 
-  if (configLoading || messagesLoading || charactersLoading) {
+  if (configLoading || messagesLoading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8 flex items-center justify-center">
         <Card className="w-full max-w-md p-8">
@@ -106,39 +61,9 @@ export default function Chat() {
     );
   }
 
-  // Show character creation form when ?new=true or when no config exists
-  if (!config || isNewCharacter) {
-    return (
-      <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="container max-w-4xl mx-auto space-y-8">
-          <div className="text-center">
-            <h1 className="text-3xl font-bold mb-2">Create Your Character</h1>
-            <p className="text-muted-foreground">Design a unique character for your conversation</p>
-          </div>
-
-          <ConfigureCharacter 
-            onSubmit={handleConfigSubmit}
-            isLoading={configMutation.isPending}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // Show character selector when changing characters
-  if (showCharacterSelector) {
-    return (
-      <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="container max-w-4xl mx-auto">
-          <CharacterSelector
-            characters={characters}
-            onSelectCharacter={handleCharacterSelect}
-            onSubmitNewCharacter={handleConfigSubmit}
-            isLoading={configMutation.isPending}
-          />
-        </div>
-      </div>
-    );
+  if (!config) {
+    setLocation("/characters");
+    return null;
   }
 
   return (
@@ -152,7 +77,7 @@ export default function Chat() {
                 <p className="text-sm text-muted-foreground">Chatting with {config.userName}</p>
               </div>
               <button
-                onClick={() => setShowCharacterSelector(true)}
+                onClick={() => setLocation("/characters")}
                 className="text-sm text-muted-foreground hover:text-foreground"
               >
                 Change Character

@@ -11,11 +11,6 @@ export default function Characters() {
     queryKey: ["/api/characters"],
   });
 
-  const handleCreateCharacter = () => {
-    // Navigate to chat page with a flag indicating new character creation
-    setLocation("/chat?new=true");
-  };
-
   if (isLoading) {
     return (
       <div className="container py-8">
@@ -42,7 +37,7 @@ export default function Characters() {
           Embark on unique conversations with these extraordinary characters, each with their own fascinating story to tell
         </p>
         <div className="flex items-center justify-center gap-4">
-          <Button onClick={handleCreateCharacter}>
+          <Button onClick={() => setLocation("/characters/new")}>
             <Wand2 className="h-4 w-4 mr-2" />
             Create Custom Character
           </Button>

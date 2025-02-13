@@ -6,13 +6,15 @@ import { Nav } from "@/components/layout/nav";
 import NotFound from "@/pages/not-found";
 import Chat from "@/pages/chat";
 import Characters from "@/pages/characters";
+import NewCharacter from "@/pages/new-character";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Characters} />
-      <Route path="/chat" component={Chat} />
+      <Route path="/chat/:id" component={Chat} />
       <Route path="/characters" component={Characters} />
+      <Route path="/characters/new" component={NewCharacter} />
       <Route component={NotFound} />
     </Switch>
   );
