@@ -4,7 +4,7 @@ import { MessageInput } from "@/components/chat/message-input";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Message, Config } from "@shared/schema";
+import type { Message, Character } from "@shared/schema";
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
@@ -19,24 +19,30 @@ export default function Chat({ params }: ChatProps) {
   const { toast } = useToast();
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [_, setLocation] = useLocation();
+  const characterId = parseInt(params.id);
 
-  const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({ 
-    queryKey: ["/api/messages"],
-    staleTime: 0,
+  const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
+    queryKey: ["/api/messages", characterId],
+    queryFn: () => fetch(`/api/messages/${characterId}`).then(res => res.json()),
+    enabled: !isNaN(characterId),
   });
 
-  const { data: config, isLoading: configLoading } = useQuery<null | Config>({
-    queryKey: ["/api/config", params.id],
-    staleTime: 0,
+  const { data: character, isLoading: characterLoading } = useQuery<Character>({
+    queryKey: ["/api/characters", characterId],
+    queryFn: () => fetch(`/api/characters/${characterId}`).then(res => res.json()),
+    enabled: !isNaN(characterId),
   });
 
   const messageMutation = useMutation({
     mutationFn: async (content: string) => {
-      const res = await apiRequest("POST", "/api/messages", { content });
+      const res = await apiRequest("POST", "/api/messages", { 
+        content,
+        characterId 
+      });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId] });
     },
     onError: () => {
       toast({
@@ -57,7 +63,7 @@ export default function Chat({ params }: ChatProps) {
     }
   }, [messages]);
 
-  if (configLoading || messagesLoading) {
+  if (characterLoading || messagesLoading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8 flex items-center justify-center">
         <Card className="w-full max-w-md p-8">
@@ -67,7 +73,7 @@ export default function Chat({ params }: ChatProps) {
     );
   }
 
-  if (!config) {
+  if (!character) {
     setLocation("/characters");
     return null;
   }
@@ -79,8 +85,8 @@ export default function Chat({ params }: ChatProps) {
           <div className="p-4 border-b">
             <div className="flex justify-between items-center">
               <div>
-                <h2 className="text-lg font-semibold">{config.characterName}</h2>
-                <p className="text-sm text-muted-foreground">Chatting with {config.userName}</p>
+                <h2 className="text-lg font-semibold">{character.characterName}</h2>
+                <p className="text-sm text-muted-foreground">Chatting with {character.userName}</p>
               </div>
               <button
                 onClick={() => setLocation("/characters")}

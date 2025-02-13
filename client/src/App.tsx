@@ -15,7 +15,9 @@ function Router() {
   return (
     <Switch>
       <ProtectedRoute path="/" component={Characters} />
-      <ProtectedRoute path="/chat/:id" component={Chat} />
+      <Route path="/chat/:id">
+        {params => <ProtectedRoute component={() => <Chat params={params} />} />}
+      </Route>
       <ProtectedRoute path="/characters" component={Characters} />
       <ProtectedRoute path="/characters/new" component={NewCharacter} />
       <Route path="/auth" component={AuthPage} />
