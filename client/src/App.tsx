@@ -10,13 +10,14 @@ import NewCharacter from "@/pages/new-character";
 import AuthPage from "@/pages/auth-page";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
+import { Helmet } from "react-helmet";
 
 function Router() {
   return (
     <Switch>
       <ProtectedRoute path="/" component={Characters} />
       <Route path="/chat/:id">
-        {params => <ProtectedRoute component={() => <Chat params={params} />} />}
+        {params => <Chat params={params} />}
       </Route>
       <ProtectedRoute path="/characters" component={Characters} />
       <ProtectedRoute path="/characters/new" component={NewCharacter} />
@@ -30,11 +31,19 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <Helmet>
+          <html lang="en" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+        </Helmet>
         <div className="min-h-screen flex flex-col">
           <Nav />
-          <main className="flex-1">
+          <main id="main-content" className="flex-1" role="main">
             <Router />
           </main>
+          <footer className="py-4 text-center text-sm text-gray-600">
+            <p>&copy; {new Date().getFullYear()} AI Character Chat. All rights reserved.</p>
+          </footer>
         </div>
         <Toaster />
       </AuthProvider>
