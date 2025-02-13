@@ -60,6 +60,7 @@ const sampleCharacters = [
 async function seedSampleCharacters() {
   try {
     const existingCharacters = await storage.getCharacters();
+    // Only seed if there are no characters at all
     if (existingCharacters.length === 0) {
       for (const character of sampleCharacters) {
         const systemPrompt = systemPromptTemplate
