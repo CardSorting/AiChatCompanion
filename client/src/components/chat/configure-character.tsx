@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { type ConfigureCharacterRequest, configureCharacterSchema } from "@shared/schema";
-import { Loader2, Book, Heart, Target, Users } from "lucide-react";
+import { Loader2, Book, Heart, Target, Users, Sparkles } from "lucide-react";
+import generateCharacter from "@/lib/generate-character";
+import { useToast } from "@/hooks/use-toast";
 
 interface ConfigureCharacterProps {
   onSubmit: (data: ConfigureCharacterRequest) => void;
@@ -15,6 +17,9 @@ interface ConfigureCharacterProps {
 }
 
 export function ConfigureCharacter({ onSubmit, isLoading }: ConfigureCharacterProps) {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const { toast } = useToast();
+
   const form = useForm<ConfigureCharacterRequest>({
     resolver: zodResolver(configureCharacterSchema),
     defaultValues: {
@@ -27,11 +32,58 @@ export function ConfigureCharacter({ onSubmit, isLoading }: ConfigureCharacterPr
     },
   });
 
+  const handleFeelingLucky = async () => {
+    try {
+      setIsGenerating(true);
+      const character = await generateCharacter();
+
+      // Update form fields with generated content
+      form.setValue("characterName", character.characterName || "");
+      form.setValue("background", character.background || "");
+      form.setValue("personality", character.personality || "");
+      form.setValue("goals", character.goals || "");
+      form.setValue("relationships", character.relationships || "");
+
+      toast({
+        title: "Character Generated!",
+        description: `Meet ${character.characterName}! Feel free to edit any details.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Generation Failed",
+        description: "Failed to generate character. Please try again.",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
     <Card className="w-full max-w-3xl mx-auto">
       <CardHeader>
-        <h2 className="text-2xl font-bold text-center">Character Builder</h2>
-        <p className="text-muted-foreground text-center">Create your character's profile</p>
+        <div className="flex flex-col items-center space-y-4">
+          <h2 className="text-2xl font-bold text-center">Character Builder</h2>
+          <p className="text-muted-foreground text-center">Create your character's profile</p>
+          <Button 
+            variant="outline"
+            onClick={handleFeelingLucky}
+            disabled={isGenerating || isLoading}
+            className="w-full sm:w-auto"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 mr-2" />
+                I'm Feeling Lucky
+              </>
+            )}
+          </Button>
+        </div>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -183,7 +235,7 @@ export function ConfigureCharacter({ onSubmit, isLoading }: ConfigureCharacterPr
             </div>
           </CardContent>
           <CardFooter>
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" className="w-full" disabled={isLoading || isGenerating}>
               {isLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
