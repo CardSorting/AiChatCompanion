@@ -14,6 +14,10 @@ export const config = pgTable("config", {
   characterName: text("character_name").notNull(),
   userName: text("user_name").notNull(),
   systemPrompt: text("system_prompt").notNull(),
+  background: text("background"),
+  personality: text("personality"),
+  goals: text("goals"),
+  relationships: text("relationships"),
 });
 
 export const insertMessageSchema = createInsertSchema(messages).pick({
@@ -25,6 +29,10 @@ export const insertConfigSchema = createInsertSchema(config).pick({
   characterName: true,
   userName: true,
   systemPrompt: true,
+  background: true,
+  personality: true,
+  goals: true,
+  relationships: true,
 });
 
 export const sendMessageSchema = z.object({
@@ -34,6 +42,10 @@ export const sendMessageSchema = z.object({
 export const configureCharacterSchema = z.object({
   characterName: z.string().min(1, "Character name is required"),
   userName: z.string().min(1, "User name is required"),
+  background: z.string().optional(),
+  personality: z.string().optional(),
+  goals: z.string().optional(),
+  relationships: z.string().optional(),
 });
 
 export type Message = typeof messages.$inferSelect;

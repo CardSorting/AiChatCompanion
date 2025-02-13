@@ -1,0 +1,73 @@
+<div data-chat-target="customForm" class="hidden space-y-6">
+  <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="p-2 bg-indigo-100 rounded-lg">
+        <svg class="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Character Background</h3>
+        <p class="text-sm text-gray-500">Describe your character's history and origin</p>
+      </div>
+    </div>
+    <%= f.text_area :custom_background, 
+        rows: 3, 
+        class: "block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white transition-colors duration-200",
+        placeholder: "Share your character's backstory, significant events, and experiences that shaped them..." %>
+  </div>
+
+  <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="p-2 bg-rose-100 rounded-lg">
+        <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Personality Traits</h3>
+        <p class="text-sm text-gray-500">Define your character's personality and mannerisms</p>
+      </div>
+    </div>
+    <%= f.text_area :custom_personality, 
+        rows: 3, 
+        class: "block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white transition-colors duration-200",
+        placeholder: "Describe your character's personality traits, quirks, beliefs, and how they typically behave..." %>
+  </div>
+
+  <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="p-2 bg-amber-100 rounded-lg">
+        <svg class="h-5 w-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Goals & Motivations</h3>
+        <p class="text-sm text-gray-500">What drives your character?</p>
+      </div>
+    </div>
+    <%= f.text_area :custom_goals, 
+        rows: 3, 
+        class: "block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white transition-colors duration-200",
+        placeholder: "List your character's current goals, ambitions, and what motivates them to act..." %>
+  </div>
+
+  <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="p-2 bg-emerald-100 rounded-lg">
+        <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Relationships</h3>
+        <p class="text-sm text-gray-500">Key relationships and connections</p>
+      </div>
+    </div>
+    <%= f.text_area :custom_relationships, 
+        rows: 3, 
+        class: "block w-full rounded-lg border-gray-300 bg-gray-50 shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white transition-colors duration-200",
+        placeholder: "Describe important relationships, allies, rivals, or any significant connections..." %>
+  </div>
+</div>

@@ -39,17 +39,36 @@ export function registerRoutes(app: Express): Server {
 
   app.post("/api/config", async (req, res) => {
     try {
-      const { characterName, userName } = configureCharacterSchema.parse(req.body);
+      const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
 
       // Replace placeholders in the system prompt
       const systemPrompt = systemPromptTemplate
         .replace(/\{\{char\}\}/g, characterName)
         .replace(/\{\{user\}\}/g, userName);
 
+      // Add character details to the system prompt if provided
+      let extendedPrompt = systemPrompt;
+      if (background) {
+        extendedPrompt += `\n\nCharacter Background:\n${background}`;
+      }
+      if (personality) {
+        extendedPrompt += `\n\nPersonality Traits:\n${personality}`;
+      }
+      if (goals) {
+        extendedPrompt += `\n\nGoals & Motivations:\n${goals}`;
+      }
+      if (relationships) {
+        extendedPrompt += `\n\nRelationships:\n${relationships}`;
+      }
+
       const config = await storage.setConfig({
         characterName,
         userName,
-        systemPrompt
+        systemPrompt: extendedPrompt,
+        background,
+        personality,
+        goals,
+        relationships,
       });
 
       res.json(config);
