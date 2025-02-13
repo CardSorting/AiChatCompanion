@@ -9,7 +9,13 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 
-export default function Chat() {
+interface ChatProps {
+  params: {
+    id: string;
+  }
+}
+
+export default function Chat({ params }: ChatProps) {
   const { toast } = useToast();
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [_, setLocation] = useLocation();
@@ -20,7 +26,7 @@ export default function Chat() {
   });
 
   const { data: config, isLoading: configLoading } = useQuery<null | Config>({
-    queryKey: ["/api/config"],
+    queryKey: ["/api/config", params.id],
     staleTime: 0,
   });
 

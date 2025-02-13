@@ -27,8 +27,9 @@ export function CharacterCard({ character }: CharacterCardProps) {
       });
       return res.json();
     },
-    onSuccess: () => {
-      setLocation("/chat");
+    onSuccess: (data) => {
+      // Navigate to the chat page with the character's ID
+      setLocation(`/chat/${data.id}`);
       toast({
         title: "Character selected",
         description: "Starting chat with " + character.characterName,
