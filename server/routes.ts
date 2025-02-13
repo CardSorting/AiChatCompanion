@@ -136,6 +136,21 @@ export function registerRoutes(app: Express): Server {
         relationships,
       });
 
+      // Clear existing messages
+      await storage.clearMessages();
+
+      // Create initial greeting message
+      let greetingContent = `*${characterName} appears before you*\n\n`;
+      if (background) {
+        greetingContent += `${background}\n\n`;
+      }
+      greetingContent += `"Greetings, ${userName}. I am ${characterName}."`;
+
+      await storage.createMessage({
+        role: "assistant",
+        content: greetingContent,
+      });
+
       res.json(config);
     } catch (error) {
       if (error instanceof ZodError) {

@@ -5,6 +5,7 @@ import { asc } from "drizzle-orm";
 export interface IStorage {
   getMessages(): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
+  clearMessages(): Promise<void>;
   getConfig(): Promise<Config | undefined>;
   setConfig(config: InsertConfig): Promise<Config>;
   getCharacters(): Promise<Config[]>;
@@ -21,6 +22,10 @@ export class DatabaseStorage implements IStorage {
       .values(insertMessage)
       .returning();
     return message;
+  }
+
+  async clearMessages(): Promise<void> {
+    await db.delete(messages);
   }
 
   async getConfig(): Promise<Config | undefined> {
