@@ -28,6 +28,7 @@ Format the response in JSON with these keys exactly:
         "Authorization": `Bearer ${import.meta.env.VITE_OPENROUTER_API_KEY}`,
         "HTTP-Referer": window.location.origin,
         "X-Title": "Character Chat App",
+        "OR-model-preference": "google/gemini-2.0-flash-001"
       },
       body: JSON.stringify({
         model: "google/gemini-2.0-flash-001",
@@ -41,12 +42,20 @@ Format the response in JSON with these keys exactly:
     });
 
     if (!response.ok) {
-      throw new Error("Failed to generate character");
+      const errorData = await response.json().catch(() => ({}));
+      console.error("OpenRouter API Error:", errorData);
+      throw new Error(`Failed to generate character: ${response.statusText}`);
     }
 
     const data = await response.json();
     const content = data.choices[0].message.content;
-    return JSON.parse(content);
+
+    try {
+      return JSON.parse(content);
+    } catch (parseError) {
+      console.error("Failed to parse API response:", content);
+      throw new Error("Failed to parse character data");
+    }
   } catch (error) {
     console.error("Error generating character:", error);
     throw error;
