@@ -11,23 +11,32 @@ export default function NewCharacter() {
 
   const configMutation = useMutation({
     mutationFn: async (data: ConfigureCharacterRequest) => {
-      const res = await apiRequest("POST", "/api/config", data);
-      return res.json();
+      try {
+        const res = await apiRequest("POST", "/api/characters", data);
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.message || 'Failed to create character');
+        }
+        return res.json();
+      } catch (error) {
+        console.error('Character creation error:', error);
+        throw error;
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/config"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
-      setLocation("/chat");
+      queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
+      setLocation("/characters");
       toast({
         title: "Character created",
         description: "You can now start chatting!",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
+      console.error('Mutation error:', error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to create character",
+        description: error.message || "Failed to create character",
       });
     },
   });

@@ -149,6 +149,7 @@ export function registerRoutes(app: Express): Server {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
+      console.log('Creating character with data:', req.body);
       const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
 
       const systemPrompt = systemPromptTemplate
@@ -169,6 +170,7 @@ export function registerRoutes(app: Express): Server {
         extendedPrompt += `\n\nRelationships:\n${relationships}`;
       }
 
+      console.log('Creating character in database...');
       const character = await storage.createCharacter({
         characterName,
         userName,
@@ -178,6 +180,8 @@ export function registerRoutes(app: Express): Server {
         goals,
         relationships,
       });
+
+      console.log('Character created successfully:', character.id);
 
       await storage.clearMessages(character.id);
 
@@ -195,11 +199,21 @@ export function registerRoutes(app: Express): Server {
 
       res.json(character);
     } catch (error) {
+      console.error('Error creating character:', error);
       if (error instanceof ZodError) {
-        res.status(400).json({ message: error.errors[0].message });
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors.map(e => ({
+            path: e.path.join('.'),
+            message: e.message
+          }))
+        });
       } else {
-        res.status(500).json({ message: "Failed to create character" });
-        console.error('Error creating character:', error);
+        console.error('Detailed error:', error);
+        return res.status(500).json({ 
+          message: "Failed to create character",
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
       }
     }
   });
