@@ -10,7 +10,8 @@ import Characters from "@/pages/characters";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Chat} />
+      <Route path="/" component={Characters} />
+      <Route path="/chat" component={Chat} />
       <Route path="/characters" component={Characters} />
       <Route component={NotFound} />
     </Switch>
