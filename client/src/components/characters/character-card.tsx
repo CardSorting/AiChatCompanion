@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { type Config } from "@shared/schema";
 import { Book, Heart, Target, Users, MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface CharacterCardProps {
   character: Config;
@@ -10,11 +13,38 @@ interface CharacterCardProps {
 
 export function CharacterCard({ character }: CharacterCardProps) {
   const [_, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const configMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/config", {
+        characterName: character.characterName,
+        userName: "User", // Default user name
+        background: character.background ?? undefined,
+        personality: character.personality ?? undefined,
+        goals: character.goals ?? undefined,
+        relationships: character.relationships ?? undefined,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      setLocation("/chat");
+      toast({
+        title: "Character selected",
+        description: "Starting chat with " + character.characterName,
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to select character",
+      });
+    },
+  });
 
   const handleChatClick = () => {
-    // Clear existing chat data and redirect to chat page
-    localStorage.removeItem("currentChat");
-    setLocation("/chat");
+    configMutation.mutate();
   };
 
   return (
@@ -67,9 +97,10 @@ export function CharacterCard({ character }: CharacterCardProps) {
         <Button 
           className="w-full"
           onClick={handleChatClick}
+          disabled={configMutation.isPending}
         >
           <MessageCircle className="h-4 w-4 mr-2" />
-          Chat Now
+          {configMutation.isPending ? "Starting Chat..." : "Chat Now"}
         </Button>
       </CardFooter>
     </Card>

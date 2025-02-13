@@ -37,7 +37,7 @@ export default function Characters() {
         </p>
         <div className="flex items-center justify-center gap-4">
           <Link href="/chat">
-            <Button variant="secondary">
+            <Button>
               <Wand2 className="h-4 w-4 mr-2" />
               Create Custom Character
             </Button>
@@ -52,7 +52,7 @@ export default function Characters() {
       </div>
 
       <div className="text-center text-sm text-muted-foreground">
-        <p>Want to create your own unique character? Click the button above to get started!</p>
+        <p>Want to create your own unique character? Use the button above to get started!</p>
       </div>
     </div>
   );
