@@ -15,21 +15,23 @@ export function Nav() {
           </Link>
         </div>
         <nav className="flex items-center space-x-6 text-sm font-medium">
-          <Link href="/">
-            <a className={cn(
+          <Link
+            href="/"
+            className={cn(
               "transition-colors hover:text-foreground/80",
               location === "/" ? "text-foreground" : "text-foreground/60"
-            )}>
-              Chat
-            </a>
+            )}
+          >
+            Chat
           </Link>
-          <Link href="/characters">
-            <a className={cn(
+          <Link
+            href="/characters"
+            className={cn(
               "transition-colors hover:text-foreground/80",
               location === "/characters" ? "text-foreground" : "text-foreground/60"
-            )}>
-              Characters
-            </a>
+            )}
+          >
+            Characters
           </Link>
         </nav>
       </div>
