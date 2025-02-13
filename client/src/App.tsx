@@ -7,14 +7,18 @@ import NotFound from "@/pages/not-found";
 import Chat from "@/pages/chat";
 import Characters from "@/pages/characters";
 import NewCharacter from "@/pages/new-character";
+import AuthPage from "@/pages/auth-page";
+import { AuthProvider } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/lib/protected-route";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Characters} />
-      <Route path="/chat/:id" component={Chat} />
-      <Route path="/characters" component={Characters} />
-      <Route path="/characters/new" component={NewCharacter} />
+      <ProtectedRoute path="/" component={Characters} />
+      <ProtectedRoute path="/chat/:id" component={Chat} />
+      <ProtectedRoute path="/characters" component={Characters} />
+      <ProtectedRoute path="/characters/new" component={NewCharacter} />
+      <Route path="/auth" component={AuthPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -23,13 +27,15 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="min-h-screen flex flex-col">
-        <Nav />
-        <main className="flex-1">
-          <Router />
-        </main>
-      </div>
-      <Toaster />
+      <AuthProvider>
+        <div className="min-h-screen flex flex-col">
+          <Nav />
+          <main className="flex-1">
+            <Router />
+          </main>
+        </div>
+        <Toaster />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

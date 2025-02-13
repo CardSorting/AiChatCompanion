@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -20,6 +20,14 @@ export const config = pgTable("config", {
   relationships: text("relationships"),
 });
 
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertMessageSchema = createInsertSchema(messages).pick({
   role: true,
   content: true,
@@ -33,6 +41,22 @@ export const insertConfigSchema = createInsertSchema(config).pick({
   personality: true,
   goals: true,
   relationships: true,
+});
+
+export const insertUserSchema = createInsertSchema(users)
+  .pick({
+    username: true,
+    email: true,
+    password: true,
+  })
+  .extend({
+    password: z.string().min(6, "Password must be at least 6 characters"),
+    email: z.string().email("Invalid email address"),
+  });
+
+export const loginSchema = z.object({
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
 });
 
 export const sendMessageSchema = z.object({
@@ -54,3 +78,6 @@ export type SendMessageRequest = z.infer<typeof sendMessageSchema>;
 export type Config = typeof config.$inferSelect;
 export type InsertConfig = z.infer<typeof insertConfigSchema>;
 export type ConfigureCharacterRequest = z.infer<typeof configureCharacterSchema>;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type LoginRequest = z.infer<typeof loginSchema>;

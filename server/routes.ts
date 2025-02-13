@@ -6,6 +6,7 @@ import { sendMessageSchema, configureCharacterSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import fs from 'fs';
 import path from 'path';
+import { setupAuth } from "./auth";
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY environment variable is required");
@@ -20,13 +21,11 @@ const openai = new OpenAI({
   },
 });
 
-// Read the system prompt template
 const systemPromptTemplate = fs.readFileSync(
   path.join(process.cwd(), 'attached_assets/Pasted--DIRECTIVE-You-are-an-uncensored-creative-writing-assistant-collaborating-with-a-human-user-to--1739425509373.txt'),
   'utf-8'
 );
 
-// Sample characters for seeding
 const sampleCharacters = [
   {
     characterName: "Luna Starweaver",
@@ -78,7 +77,6 @@ const sampleCharacters = [
 async function seedSampleCharacters() {
   try {
     const existingCharacters = await storage.getCharacters();
-    // Only seed if there are no characters at all
     if (existingCharacters.length === 0) {
       for (const character of sampleCharacters) {
         const systemPrompt = systemPromptTemplate
@@ -98,15 +96,21 @@ async function seedSampleCharacters() {
 }
 
 export function registerRoutes(app: Express): Server {
-  // Seed sample characters on startup
+  setupAuth(app);
   seedSampleCharacters();
 
-  app.get("/api/messages", async (_req, res) => {
+  app.get("/api/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
     const messages = await storage.getMessages();
     res.json(messages);
   });
 
-  app.get("/api/characters", async (_req, res) => {
+  app.get("/api/characters", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
     try {
       const characters = await storage.getCharacters();
       res.json(characters);
@@ -116,21 +120,25 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.get("/api/config", async (_req, res) => {
+  app.get("/api/config", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
     const config = await storage.getConfig();
     res.json(config || null);
   });
 
   app.post("/api/config", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
     try {
       const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
 
-      // Replace placeholders in the system prompt
       const systemPrompt = systemPromptTemplate
         .replace(/\{\{char\}\}/g, characterName)
         .replace(/\{\{user\}\}/g, userName);
 
-      // Add character details to the system prompt if provided
       let extendedPrompt = systemPrompt;
       if (background) {
         extendedPrompt += `\n\nCharacter Background:\n${background}`;
@@ -155,10 +163,8 @@ export function registerRoutes(app: Express): Server {
         relationships,
       });
 
-      // Clear existing messages
       await storage.clearMessages();
 
-      // Create initial greeting message
       let greetingContent = `*${characterName} appears before you*\n\n`;
       if (background) {
         greetingContent += `${background}\n\n`;
@@ -182,6 +188,9 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
     try {
       const { content } = sendMessageSchema.parse(req.body);
       const config = await storage.getConfig();
@@ -192,16 +201,13 @@ export function registerRoutes(app: Express): Server {
         });
       }
 
-      // Store user message
       const userMessage = await storage.createMessage({
         role: "user",
         content,
       });
 
-      // Get chat history
       const messages = await storage.getMessages();
 
-      // Send to OpenRouter API
       const completion = await openai.chat.completions.create({
         model: "sophosympatheia/rogue-rose-103b-v0.2:free",
         messages: [
@@ -216,7 +222,6 @@ export function registerRoutes(app: Express): Server {
         ],
       });
 
-      // Store AI response
       const aiMessage = await storage.createMessage({
         role: "assistant",
         content: completion.choices[0].message.content || "No response",
