@@ -3,18 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  MessageSquare, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
   Clock,
   Menu,
-  User as UserIcon 
+  User as UserIcon
 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetTrigger,
+  SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -81,8 +82,11 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
           <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="p-0 pt-10">
-        <ScrollArea className="h-full px-2">
+      <SheetContent side="left" className="p-0">
+        <SheetTitle className="px-4 py-3 text-lg font-semibold border-b">
+          Chat History
+        </SheetTitle>
+        <ScrollArea className="h-[calc(100%-4rem)] px-2">
           <SidebarContent />
         </ScrollArea>
       </SheetContent>
@@ -99,8 +103,8 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
     >
       <div className="flex items-center justify-between p-2 border-b">
         {!isCollapsed && <span className="text-sm font-semibold">Chat History</span>}
-        <Button 
-          variant="ghost" 
+        <Button
+          variant="ghost"
           size="icon"
           className={cn("h-8 w-8", isCollapsed && "mx-auto")}
           onClick={toggleSidebar}
