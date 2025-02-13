@@ -2,27 +2,29 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { ConfigureCharacter } from "@/components/chat/configure-character";
-import { Card, CardHeader } from "@/components/ui/card";
+import { CharacterSelector } from "@/components/chat/character-selector";
+import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Message, ConfigureCharacterRequest, Config } from "@shared/schema";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
 export default function Chat() {
   const { toast } = useToast();
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [location] = useLocation();
+  const [showCharacterSelector, setShowCharacterSelector] = useState(false);
   const isNewCharacter = location.includes("?new=true");
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({ 
     queryKey: ["/api/messages"],
-    staleTime: 0, // Always fetch fresh messages when query is invalidated
+    staleTime: 0,
   });
 
   const { data: config, isLoading: configLoading } = useQuery<null | Config>({
     queryKey: ["/api/config"],
-    staleTime: 0, // Always fetch fresh config when query is invalidated
+    staleTime: 0,
   });
 
   const { data: characters, isLoading: charactersLoading } = useQuery<Config[]>({
@@ -35,9 +37,9 @@ export default function Chat() {
       return res.json();
     },
     onSuccess: () => {
-      // Invalidate both config and messages to get fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+      setShowCharacterSelector(false);
       toast({
         title: "Character selected",
         description: "You can now start chatting!",
@@ -80,7 +82,7 @@ export default function Chat() {
   const handleCharacterSelect = (character: Config) => {
     configMutation.mutate({
       characterName: character.characterName,
-      userName: "User", // Default user name
+      userName: "User",
       background: character.background ?? undefined,
       personality: character.personality ?? undefined,
       goals: character.goals ?? undefined,
@@ -88,7 +90,6 @@ export default function Chat() {
     });
   };
 
-  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
@@ -124,6 +125,22 @@ export default function Chat() {
     );
   }
 
+  // Show character selector when changing characters
+  if (showCharacterSelector) {
+    return (
+      <div className="min-h-screen bg-background p-4 md:p-8">
+        <div className="container max-w-4xl mx-auto">
+          <CharacterSelector
+            characters={characters}
+            onSelectCharacter={handleCharacterSelect}
+            onSubmitNewCharacter={handleConfigSubmit}
+            isLoading={configMutation.isPending}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-background p-4 md:p-8">
       <Card className="mx-auto max-w-4xl h-[calc(100vh-8rem)]">
@@ -135,10 +152,7 @@ export default function Chat() {
                 <p className="text-sm text-muted-foreground">Chatting with {config.userName}</p>
               </div>
               <button
-                onClick={() => {
-                  queryClient.setQueryData(["/api/config"], null);
-                  queryClient.setQueryData(["/api/messages"], []);
-                }}
+                onClick={() => setShowCharacterSelector(true)}
                 className="text-sm text-muted-foreground hover:text-foreground"
               >
                 Change Character
