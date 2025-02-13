@@ -15,11 +15,13 @@ export default function Chat() {
   const [location, setLocation] = useLocation();
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({ 
-    queryKey: ["/api/messages"]
+    queryKey: ["/api/messages"],
+    staleTime: 0, // Always fetch fresh messages when query is invalidated
   });
 
   const { data: config, isLoading: configLoading } = useQuery<null | Config>({
-    queryKey: ["/api/config"]
+    queryKey: ["/api/config"],
+    staleTime: 0, // Always fetch fresh config when query is invalidated
   });
 
   const { data: characters, isLoading: charactersLoading } = useQuery<Config[]>({
@@ -32,9 +34,11 @@ export default function Chat() {
       return res.json();
     },
     onSuccess: () => {
+      // Invalidate both config and messages to get fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
       toast({
-        title: "Configuration saved",
+        title: "Character selected",
         description: "You can now start chatting!",
       });
     },
@@ -42,7 +46,7 @@ export default function Chat() {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to save configuration",
+        description: "Failed to select character",
       });
     },
   });
@@ -76,10 +80,10 @@ export default function Chat() {
     configMutation.mutate({
       characterName: character.characterName,
       userName: "User", // Default user name
-      background: character.background,
-      personality: character.personality,
-      goals: character.goals,
-      relationships: character.relationships,
+      background: character.background ?? undefined,
+      personality: character.personality ?? undefined,
+      goals: character.goals ?? undefined,
+      relationships: character.relationships ?? undefined,
     });
   };
 

@@ -34,6 +34,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async setConfig(insertConfig: InsertConfig): Promise<Config> {
+    // Delete existing config first
+    await db.delete(config);
+
+    // Then insert new config
     const [newConfig] = await db
       .insert(config)
       .values(insertConfig)
