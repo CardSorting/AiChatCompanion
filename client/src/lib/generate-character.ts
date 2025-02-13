@@ -28,7 +28,6 @@ Format the response in JSON with these keys exactly:
         "Authorization": `Bearer ${import.meta.env.VITE_OPENROUTER_API_KEY}`,
         "HTTP-Referer": window.location.origin,
         "X-Title": "Character Chat App",
-        "OR-model-preference": "google/gemini-2.0-flash-001"
       },
       body: JSON.stringify({
         model: "google/gemini-2.0-flash-001",
