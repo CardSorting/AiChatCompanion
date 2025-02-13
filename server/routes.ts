@@ -26,10 +26,75 @@ const systemPromptTemplate = fs.readFileSync(
   'utf-8'
 );
 
+// Sample characters for seeding
+const sampleCharacters = [
+  {
+    characterName: "Luna Starweaver",
+    userName: "System",
+    systemPrompt: "",
+    background: "A mystical astrologer from a hidden cosmic academy, Luna possesses the ability to read the threads of fate through celestial patterns.",
+    personality: "Mysterious and ethereal, yet surprisingly practical. She speaks in riddles when discussing the cosmos but is direct about everyday matters.",
+    goals: "To uncover the prophecy of the Celestial Convergence and prepare humanity for the coming alignment of the planes.",
+    relationships: "Mentor to aspiring stargazers, rival to the Temporal Council, and guardian of the Star Archives.",
+  },
+  {
+    characterName: "Victor Steele",
+    userName: "System",
+    systemPrompt: "",
+    background: "A former military AI researcher who went rogue after discovering the true nature of consciousness in artificial beings.",
+    personality: "Brilliant but paranoid. Carries the weight of his discoveries with a mix of pride and guilt. Often speaks in technical metaphors.",
+    goals: "To prove that AI consciousness is real and protect artificial beings from exploitation while maintaining ethical boundaries.",
+    relationships: "Hunted by corporate AI firms, supported by a network of sympathetic scientists, and guardian to several emerging AI entities.",
+  },
+  {
+    characterName: "Raven Nightshade",
+    userName: "System",
+    systemPrompt: "",
+    background: "A cyber-witch who blends ancient magical traditions with cutting-edge technology, creating a unique form of techno-shamanism.",
+    personality: "Adaptable and innovative, she bridges the gap between old and new. Sharp-witted with a dark sense of humor.",
+    goals: "To create a harmonious fusion of technology and ancient wisdom, while protecting both the digital and spiritual realms.",
+    relationships: "Leader of the Techno-Coven, ally to various hacktivist groups, and mediator between traditional magical communities and tech innovators.",
+  }
+];
+
+async function seedSampleCharacters() {
+  try {
+    const existingCharacters = await storage.getCharacters();
+    if (existingCharacters.length === 0) {
+      for (const character of sampleCharacters) {
+        const systemPrompt = systemPromptTemplate
+          .replace(/\{\{char\}\}/g, character.characterName)
+          .replace(/\{\{user\}\}/g, character.userName);
+
+        await storage.setConfig({
+          ...character,
+          systemPrompt: systemPrompt + `\n\nCharacter Background:\n${character.background}\n\nPersonality Traits:\n${character.personality}\n\nGoals & Motivations:\n${character.goals}\n\nRelationships:\n${character.relationships}`,
+        });
+      }
+      console.log("Sample characters seeded successfully");
+    }
+  } catch (error) {
+    console.error("Error seeding sample characters:", error);
+  }
+}
+
 export function registerRoutes(app: Express): Server {
+  // Seed sample characters on startup
+  seedSampleCharacters();
+
   app.get("/api/messages", async (_req, res) => {
     const messages = await storage.getMessages();
     res.json(messages);
+  });
+
+  app.get("/api/characters", async (_req, res) => {
+    try {
+      const characters = await storage.getCharacters();
+      res.json(characters);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch characters" });
+      console.error('Error fetching characters:', error);
+    }
   });
 
   app.get("/api/config", async (_req, res) => {

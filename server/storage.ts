@@ -7,6 +7,7 @@ export interface IStorage {
   createMessage(message: InsertMessage): Promise<Message>;
   getConfig(): Promise<Config | undefined>;
   setConfig(config: InsertConfig): Promise<Config>;
+  getCharacters(): Promise<Config[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -28,15 +29,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async setConfig(insertConfig: InsertConfig): Promise<Config> {
-    // Clear existing config
-    await db.delete(config);
-
-    // Insert new config
     const [newConfig] = await db
       .insert(config)
       .values(insertConfig)
       .returning();
     return newConfig;
+  }
+
+  async getCharacters(): Promise<Config[]> {
+    return await db.select().from(config);
   }
 }
 

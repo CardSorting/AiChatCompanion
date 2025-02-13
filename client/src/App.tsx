@@ -5,11 +5,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { Nav } from "@/components/layout/nav";
 import NotFound from "@/pages/not-found";
 import Chat from "@/pages/chat";
+import Characters from "@/pages/characters";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Chat} />
+      <Route path="/characters" component={Characters} />
       <Route component={NotFound} />
     </Switch>
   );
