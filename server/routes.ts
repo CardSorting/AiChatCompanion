@@ -7,6 +7,8 @@ import { ZodError } from "zod";
 import fs from 'fs';
 import path from 'path';
 import { setupAuth } from "./auth";
+import type {User} from "./auth"; //Import User type
+
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY environment variable is required");
@@ -228,6 +230,20 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  app.get("/api/chat-sessions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const userId = (req.user as User).id;
+      const sessions = await storage.getChatSessions(userId);
+      res.json(sessions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch chat sessions" });
+      console.error('Error fetching chat sessions:', error);
+    }
+  });
+
   app.post("/api/messages", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -235,10 +251,21 @@ export function registerRoutes(app: Express): Server {
     try {
       const { content, characterId } = sendMessageSchema.parse(req.body);
       const character = await storage.getCharacter(characterId);
+      const userId = (req.user as User).id;
 
       if (!character) {
         return res.status(404).json({ 
           message: "Character not found" 
+        });
+      }
+
+      const sessions = await storage.getChatSessions(userId);
+      const existingSession = sessions.find(s => s.characterId === characterId);
+
+      if (!existingSession) {
+        await storage.createChatSession({
+          characterId,
+          userId,
         });
       }
 

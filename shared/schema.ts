@@ -30,6 +30,14 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const chatSessions = pgTable("chat_sessions", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").notNull(),
+  userId: integer("user_id").notNull(),
+  lastMessageTimestamp: timestamp("last_message_timestamp").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertMessageSchema = createInsertSchema(messages).pick({
   role: true,
   content: true,
@@ -56,6 +64,11 @@ export const insertUserSchema = createInsertSchema(users)
     password: z.string().min(6, "Password must be at least 6 characters"),
     email: z.string().email("Invalid email address"),
   });
+
+export const insertChatSessionSchema = createInsertSchema(chatSessions).pick({
+  characterId: true,
+  userId: true,
+});
 
 export const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -85,3 +98,5 @@ export type ConfigureCharacterRequest = z.infer<typeof configureCharacterSchema>
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type LoginRequest = z.infer<typeof loginSchema>;
+export type ChatSession = typeof chatSessions.$inferSelect;
+export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;

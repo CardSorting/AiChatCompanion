@@ -1,26 +1,34 @@
-import { messages, characters, users, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser } from "@shared/schema";
+import { messages, characters, users, chatSessions, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser, type ChatSession, type InsertChatSession } from "@shared/schema";
 import { db, pool } from "./db";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql, desc } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 
 const PostgresSessionStore = connectPg(session);
 
 export interface IStorage {
+  // Existing message operations
   getMessages(characterId: number): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
   clearMessages(characterId: number): Promise<void>;
+
+  // Existing character operations
   getCharacter(id: number): Promise<Character | undefined>;
   getCharacters(): Promise<Character[]>;
   getCharactersPaginated(offset: number, limit: number): Promise<Character[]>;
   getTotalCharactersCount(): Promise<number>;
   createCharacter(character: InsertCharacter): Promise<Character>;
 
-  // User operations
+  // Existing user operations
   createUser(user: InsertUser): Promise<User>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUser(id: number): Promise<User | undefined>;
+
+  // New chat session operations
+  createChatSession(session: InsertChatSession): Promise<ChatSession>;
+  getChatSessions(userId: number): Promise<(ChatSession & { character: Character })[]>;
+  updateSessionLastMessage(sessionId: number): Promise<void>;
 
   // Session store
   sessionStore: session.Store;
@@ -36,6 +44,7 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  // Existing message methods remain unchanged
   async getMessages(characterId: number): Promise<Message[]> {
     return await db
       .select()
@@ -49,6 +58,17 @@ export class DatabaseStorage implements IStorage {
       .insert(messages)
       .values(insertMessage)
       .returning();
+
+    // Update last message timestamp for the session
+    const [session] = await db
+      .select()
+      .from(chatSessions)
+      .where(eq(chatSessions.characterId, insertMessage.characterId));
+
+    if (session) {
+      await this.updateSessionLastMessage(session.id);
+    }
+
     return message;
   }
 
@@ -58,6 +78,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.characterId, characterId));
   }
 
+  // Existing character methods remain unchanged
   async getCharacter(id: number): Promise<Character | undefined> {
     const [character] = await db
       .select()
@@ -94,7 +115,7 @@ export class DatabaseStorage implements IStorage {
     return character;
   }
 
-  // User operations
+  // Existing user methods remain unchanged
   async createUser(user: InsertUser): Promise<User> {
     const [newUser] = await db
       .insert(users)
@@ -125,6 +146,38 @@ export class DatabaseStorage implements IStorage {
       .from(users)
       .where(eq(users.id, id));
     return user;
+  }
+
+  // New chat session methods
+  async createChatSession(insertSession: InsertChatSession): Promise<ChatSession> {
+    const [session] = await db
+      .insert(chatSessions)
+      .values(insertSession)
+      .returning();
+    return session;
+  }
+
+  async getChatSessions(userId: number): Promise<(ChatSession & { character: Character })[]> {
+    return await db
+      .select({
+        id: chatSessions.id,
+        characterId: chatSessions.characterId,
+        userId: chatSessions.userId,
+        lastMessageTimestamp: chatSessions.lastMessageTimestamp,
+        createdAt: chatSessions.createdAt,
+        character: characters
+      })
+      .from(chatSessions)
+      .where(eq(chatSessions.userId, userId))
+      .leftJoin(characters, eq(chatSessions.characterId, characters.id))
+      .orderBy(desc(chatSessions.lastMessageTimestamp));
+  }
+
+  async updateSessionLastMessage(sessionId: number): Promise<void> {
+    await db
+      .update(chatSessions)
+      .set({ lastMessageTimestamp: new Date() })
+      .where(eq(chatSessions.id, sessionId));
   }
 }
 
