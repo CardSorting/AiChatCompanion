@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send } from "lucide-react";
+import { Send, Loader2 } from "lucide-react";
 
 interface MessageInputProps {
   onSend: (content: string) => void;
@@ -19,17 +19,43 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
+  };
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = document.querySelector('textarea');
+    if (textarea) {
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+    }
+  }, [content]);
+
   return (
     <form onSubmit={handleSubmit} className="flex gap-2">
       <Textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Type your message..."
-        className="resize-none"
-        rows={1}
+        onKeyDown={handleKeyDown}
+        placeholder="Type your message... (Press Enter to send, Shift + Enter for new line)"
+        className="min-h-[44px] max-h-[200px] resize-none"
+        disabled={isLoading}
       />
-      <Button type="submit" size="icon" disabled={isLoading || !content.trim()}>
-        <Send className="h-4 w-4" />
+      <Button 
+        type="submit" 
+        size="icon" 
+        disabled={isLoading || !content.trim()}
+        className="shrink-0"
+      >
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Send className="h-4 w-4" />
+        )}
       </Button>
     </form>
   );
