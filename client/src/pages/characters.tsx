@@ -2,13 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { type Config } from "@shared/schema";
 import { CharacterCard } from "@/components/characters/character-card";
 import { Button } from "@/components/ui/button";
-import { Link } from "wouter";
-import { Plus, Wand2 } from "lucide-react";
+import { useLocation } from "wouter";
+import { Wand2 } from "lucide-react";
 
 export default function Characters() {
+  const [_, setLocation] = useLocation();
   const { data: characters, isLoading } = useQuery<Config[]>({
     queryKey: ["/api/characters"],
   });
+
+  const handleCreateCharacter = () => {
+    // Navigate to chat page with a flag indicating new character creation
+    setLocation("/chat?new=true");
+  };
 
   if (isLoading) {
     return (
@@ -36,12 +42,10 @@ export default function Characters() {
           Embark on unique conversations with these extraordinary characters, each with their own fascinating story to tell
         </p>
         <div className="flex items-center justify-center gap-4">
-          <Link href="/chat">
-            <Button>
-              <Wand2 className="h-4 w-4 mr-2" />
-              Create Custom Character
-            </Button>
-          </Link>
+          <Button onClick={handleCreateCharacter}>
+            <Wand2 className="h-4 w-4 mr-2" />
+            Create Custom Character
+          </Button>
         </div>
       </div>
 

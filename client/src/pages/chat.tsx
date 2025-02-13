@@ -12,7 +12,8 @@ import { useLocation } from "wouter";
 export default function Chat() {
   const { toast } = useToast();
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
+  const isNewCharacter = location.includes("?new=true");
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({ 
     queryKey: ["/api/messages"],
@@ -104,39 +105,20 @@ export default function Chat() {
     );
   }
 
-  if (!config) {
+  // Show character creation form when ?new=true or when no config exists
+  if (!config || isNewCharacter) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8">
         <div className="container max-w-4xl mx-auto space-y-8">
           <div className="text-center">
-            <h1 className="text-3xl font-bold mb-2">Choose Your Character</h1>
-            <p className="text-muted-foreground">Select a character to start your conversation</p>
+            <h1 className="text-3xl font-bold mb-2">Create Your Character</h1>
+            <p className="text-muted-foreground">Design a unique character for your conversation</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {characters?.map((character) => (
-              <Card 
-                key={character.id} 
-                className="cursor-pointer hover:shadow-lg transition-shadow"
-                onClick={() => handleCharacterSelect(character)}
-              >
-                <CardHeader>
-                  <h3 className="text-xl font-semibold">{character.characterName}</h3>
-                  <p className="text-sm text-muted-foreground line-clamp-3">{character.background}</p>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-
-          <div className="text-center">
-            <p className="text-sm text-muted-foreground">
-              Or create your own character
-            </p>
-            <ConfigureCharacter 
-              onSubmit={handleConfigSubmit}
-              isLoading={configMutation.isPending}
-            />
-          </div>
+          <ConfigureCharacter 
+            onSubmit={handleConfigSubmit}
+            isLoading={configMutation.isPending}
+          />
         </div>
       </div>
     );
