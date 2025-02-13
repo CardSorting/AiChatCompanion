@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type Config } from "@shared/schema";
+import { type Character } from "@shared/schema";
 import { CharacterCard } from "@/components/characters/character-card";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
@@ -7,7 +7,7 @@ import { Wand2 } from "lucide-react";
 
 export default function Characters() {
   const [_, setLocation] = useLocation();
-  const { data: characters, isLoading } = useQuery<Config[]>({
+  const { data: characters, isLoading } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
 

@@ -1,51 +1,24 @@
 import { Card, CardHeader, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { type Config } from "@shared/schema";
+import { type Character } from "@shared/schema";
 import { Book, Heart, Target, Users, MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 interface CharacterCardProps {
-  character: Config;
+  character: Character;
 }
 
 export function CharacterCard({ character }: CharacterCardProps) {
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const configMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/config", {
-        characterName: character.characterName,
-        userName: "User", // Default user name
-        background: character.background ?? undefined,
-        personality: character.personality ?? undefined,
-        goals: character.goals ?? undefined,
-        relationships: character.relationships ?? undefined,
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      // Navigate to the chat page with the character's ID
-      setLocation(`/chat/${data.id}`);
-      toast({
-        title: "Character selected",
-        description: "Starting chat with " + character.characterName,
-      });
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to select character",
-      });
-    },
-  });
-
   const handleChatClick = () => {
-    configMutation.mutate();
+    setLocation(`/chat/${character.id}`);
+    toast({
+      title: "Character selected",
+      description: "Starting chat with " + character.characterName,
+    });
   };
 
   return (
@@ -98,10 +71,9 @@ export function CharacterCard({ character }: CharacterCardProps) {
         <Button 
           className="w-full"
           onClick={handleChatClick}
-          disabled={configMutation.isPending}
         >
           <MessageCircle className="h-4 w-4 mr-2" />
-          {configMutation.isPending ? "Starting Chat..." : "Chat Now"}
+          Chat Now
         </Button>
       </CardFooter>
     </Card>
