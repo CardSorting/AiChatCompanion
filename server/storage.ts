@@ -1,10 +1,12 @@
-import { messages, type Message, type InsertMessage } from "@shared/schema";
+import { messages, config, type Message, type InsertMessage, type Config, type InsertConfig } from "@shared/schema";
 import { db } from "./db";
 import { asc } from "drizzle-orm";
 
 export interface IStorage {
   getMessages(): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
+  getConfig(): Promise<Config | undefined>;
+  setConfig(config: InsertConfig): Promise<Config>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -18,6 +20,23 @@ export class DatabaseStorage implements IStorage {
       .values(insertMessage)
       .returning();
     return message;
+  }
+
+  async getConfig(): Promise<Config | undefined> {
+    const [currentConfig] = await db.select().from(config);
+    return currentConfig;
+  }
+
+  async setConfig(insertConfig: InsertConfig): Promise<Config> {
+    // Clear existing config
+    await db.delete(config);
+
+    // Insert new config
+    const [newConfig] = await db
+      .insert(config)
+      .values(insertConfig)
+      .returning();
+    return newConfig;
   }
 }
 
