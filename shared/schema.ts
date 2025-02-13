@@ -7,9 +7,10 @@ export const messages = pgTable("messages", {
   role: text("role").notNull(),
   content: text("content").notNull(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
+  characterId: integer("character_id").notNull(),
 });
 
-export const config = pgTable("config", {
+export const characters = pgTable("characters", {
   id: serial("id").primaryKey(),
   characterName: text("character_name").notNull(),
   userName: text("user_name").notNull(),
@@ -18,6 +19,7 @@ export const config = pgTable("config", {
   personality: text("personality"),
   goals: text("goals"),
   relationships: text("relationships"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const users = pgTable("users", {
@@ -31,9 +33,10 @@ export const users = pgTable("users", {
 export const insertMessageSchema = createInsertSchema(messages).pick({
   role: true,
   content: true,
+  characterId: true,
 });
 
-export const insertConfigSchema = createInsertSchema(config).pick({
+export const insertCharacterSchema = createInsertSchema(characters).pick({
   characterName: true,
   userName: true,
   systemPrompt: true,
@@ -61,6 +64,7 @@ export const loginSchema = z.object({
 
 export const sendMessageSchema = z.object({
   content: z.string().min(1, "Message cannot be empty"),
+  characterId: z.number(),
 });
 
 export const configureCharacterSchema = z.object({
@@ -75,8 +79,8 @@ export const configureCharacterSchema = z.object({
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type SendMessageRequest = z.infer<typeof sendMessageSchema>;
-export type Config = typeof config.$inferSelect;
-export type InsertConfig = z.infer<typeof insertConfigSchema>;
+export type Character = typeof characters.$inferSelect;
+export type InsertCharacter = z.infer<typeof insertCharacterSchema>;
 export type ConfigureCharacterRequest = z.infer<typeof configureCharacterSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;

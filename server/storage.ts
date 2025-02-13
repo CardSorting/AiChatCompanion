@@ -1,4 +1,4 @@
-import { messages, config, users, type Message, type InsertMessage, type Config, type InsertConfig, type User, type InsertUser } from "@shared/schema";
+import { messages, characters, users, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser } from "@shared/schema";
 import { db, pool } from "./db";
 import { asc, eq } from "drizzle-orm";
 import session from "express-session";
@@ -7,12 +7,12 @@ import connectPg from "connect-pg-simple";
 const PostgresSessionStore = connectPg(session);
 
 export interface IStorage {
-  getMessages(): Promise<Message[]>;
+  getMessages(characterId: number): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
-  clearMessages(): Promise<void>;
-  getConfig(): Promise<Config | undefined>;
-  setConfig(config: InsertConfig): Promise<Config>;
-  getCharacters(): Promise<Config[]>;
+  clearMessages(characterId: number): Promise<void>;
+  getCharacter(id: number): Promise<Character | undefined>;
+  getCharacters(): Promise<Character[]>;
+  createCharacter(character: InsertCharacter): Promise<Character>;
 
   // User operations
   createUser(user: InsertUser): Promise<User>;
@@ -34,8 +34,12 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async getMessages(): Promise<Message[]> {
-    return await db.select().from(messages).orderBy(asc(messages.timestamp));
+  async getMessages(characterId: number): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.characterId, characterId))
+      .orderBy(asc(messages.timestamp));
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
@@ -46,29 +50,30 @@ export class DatabaseStorage implements IStorage {
     return message;
   }
 
-  async clearMessages(): Promise<void> {
-    await db.delete(messages);
+  async clearMessages(characterId: number): Promise<void> {
+    await db
+      .delete(messages)
+      .where(eq(messages.characterId, characterId));
   }
 
-  async getConfig(): Promise<Config | undefined> {
-    const [currentConfig] = await db.select().from(config);
-    return currentConfig;
+  async getCharacter(id: number): Promise<Character | undefined> {
+    const [character] = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.id, id));
+    return character;
   }
 
-  async setConfig(insertConfig: InsertConfig): Promise<Config> {
-    // Delete existing config first
-    await db.delete(config);
+  async getCharacters(): Promise<Character[]> {
+    return await db.select().from(characters);
+  }
 
-    // Then insert new config
-    const [newConfig] = await db
-      .insert(config)
-      .values(insertConfig)
+  async createCharacter(insertCharacter: InsertCharacter): Promise<Character> {
+    const [character] = await db
+      .insert(characters)
+      .values(insertCharacter)
       .returning();
-    return newConfig;
-  }
-
-  async getCharacters(): Promise<Config[]> {
-    return await db.select().from(config);
+    return character;
   }
 
   // User operations

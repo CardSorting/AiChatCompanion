@@ -83,7 +83,7 @@ async function seedSampleCharacters() {
           .replace(/\{\{char\}\}/g, character.characterName)
           .replace(/\{\{user\}\}/g, character.userName);
 
-        await storage.setConfig({
+        await storage.createCharacter({
           ...character,
           systemPrompt: systemPrompt + `\n\nCharacter Background:\n${character.background}\n\nPersonality Traits:\n${character.personality}\n\nGoals & Motivations:\n${character.goals}\n\nRelationships:\n${character.relationships}`,
         });
@@ -99,11 +99,15 @@ export function registerRoutes(app: Express): Server {
   setupAuth(app);
   seedSampleCharacters();
 
-  app.get("/api/messages", async (req, res) => {
+  app.get("/api/messages/:characterId", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
-    const messages = await storage.getMessages();
+    const characterId = parseInt(req.params.characterId);
+    if (isNaN(characterId)) {
+      return res.status(400).json({ message: "Invalid character ID" });
+    }
+    const messages = await storage.getMessages(characterId);
     res.json(messages);
   });
 
@@ -117,6 +121,139 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch characters" });
       console.error('Error fetching characters:', error);
+    }
+  });
+
+  app.get("/api/characters/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      const character = await storage.getCharacter(id);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      res.json(character);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch character" });
+      console.error('Error fetching character:', error);
+    }
+  });
+
+  app.post("/api/characters", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
+
+      const systemPrompt = systemPromptTemplate
+        .replace(/\{\{char\}\}/g, characterName)
+        .replace(/\{\{user\}\}/g, userName);
+
+      let extendedPrompt = systemPrompt;
+      if (background) {
+        extendedPrompt += `\n\nCharacter Background:\n${background}`;
+      }
+      if (personality) {
+        extendedPrompt += `\n\nPersonality Traits:\n${personality}`;
+      }
+      if (goals) {
+        extendedPrompt += `\n\nGoals & Motivations:\n${goals}`;
+      }
+      if (relationships) {
+        extendedPrompt += `\n\nRelationships:\n${relationships}`;
+      }
+
+      const character = await storage.createCharacter({
+        characterName,
+        userName,
+        systemPrompt: extendedPrompt,
+        background,
+        personality,
+        goals,
+        relationships,
+      });
+
+      await storage.clearMessages(character.id);
+
+      let greetingContent = `*${characterName} appears before you*\n\n`;
+      if (background) {
+        greetingContent += `${background}\n\n`;
+      }
+      greetingContent += `"Greetings, ${userName}. I am ${characterName}."`;
+
+      await storage.createMessage({
+        role: "assistant",
+        content: greetingContent,
+        characterId: character.id,
+      });
+
+      res.json(character);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        res.status(400).json({ message: error.errors[0].message });
+      } else {
+        res.status(500).json({ message: "Failed to create character" });
+        console.error('Error creating character:', error);
+      }
+    }
+  });
+
+  app.post("/api/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const { content, characterId } = sendMessageSchema.parse(req.body);
+      const character = await storage.getCharacter(characterId);
+
+      if (!character) {
+        return res.status(404).json({ 
+          message: "Character not found" 
+        });
+      }
+
+      const userMessage = await storage.createMessage({
+        role: "user",
+        content,
+        characterId,
+      });
+
+      const messages = await storage.getMessages(characterId);
+
+      const completion = await openai.chat.completions.create({
+        model: "sophosympatheia/rogue-rose-103b-v0.2:free",
+        messages: [
+          { 
+            role: "system", 
+            content: character.systemPrompt 
+          },
+          ...messages.map(m => ({
+            role: m.role as "user" | "assistant",
+            content: m.content
+          }))
+        ],
+      });
+
+      const aiMessage = await storage.createMessage({
+        role: "assistant",
+        content: completion.choices[0].message.content || "No response",
+        characterId,
+      });
+
+      res.json({ userMessage, aiMessage });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        res.status(400).json({ message: error.errors[0].message });
+      } else {
+        res.status(500).json({ message: "Failed to process message" });
+        console.error('Error processing message:', error);
+      }
     }
   });
 
@@ -187,56 +324,6 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/messages", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-    try {
-      const { content } = sendMessageSchema.parse(req.body);
-      const config = await storage.getConfig();
-
-      if (!config) {
-        return res.status(400).json({ 
-          message: "Please configure character and user names first" 
-        });
-      }
-
-      const userMessage = await storage.createMessage({
-        role: "user",
-        content,
-      });
-
-      const messages = await storage.getMessages();
-
-      const completion = await openai.chat.completions.create({
-        model: "sophosympatheia/rogue-rose-103b-v0.2:free",
-        messages: [
-          { 
-            role: "system", 
-            content: config.systemPrompt 
-          },
-          ...messages.map(m => ({
-            role: m.role as "user" | "assistant",
-            content: m.content
-          }))
-        ],
-      });
-
-      const aiMessage = await storage.createMessage({
-        role: "assistant",
-        content: completion.choices[0].message.content || "No response",
-      });
-
-      res.json({ userMessage, aiMessage });
-    } catch (error) {
-      if (error instanceof ZodError) {
-        res.status(400).json({ message: error.errors[0].message });
-      } else {
-        res.status(500).json({ message: "Failed to process message" });
-        console.error('Error processing message:', error);
-      }
-    }
-  });
 
   const httpServer = createServer(app);
   return httpServer;
