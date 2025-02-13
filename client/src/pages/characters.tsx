@@ -1,15 +1,47 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { type Character } from "@shared/schema";
 import { CharacterCard } from "@/components/characters/character-card";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
-import { Wand2 } from "lucide-react";
+import { Wand2, Loader2 } from "lucide-react";
+import { useInView } from "react-intersection-observer";
+import { useEffect } from "react";
+
+interface PaginatedResponse {
+  characters: Character[];
+  hasMore: boolean;
+  total: number;
+}
 
 export default function Characters() {
   const [_, setLocation] = useLocation();
-  const { data: characters, isLoading } = useQuery<Character[]>({
+  const { ref, inView } = useInView();
+
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage
+  } = useInfiniteQuery<PaginatedResponse>({
     queryKey: ["/api/characters"],
+    queryFn: async ({ pageParam = 1 }) => {
+      const response = await fetch(`/api/characters?page=${pageParam}&limit=9`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch characters');
+      }
+      return response.json();
+    },
+    getNextPageParam: (lastPage, allPages) => {
+      return lastPage.hasMore ? allPages.length + 1 : undefined;
+    },
   });
+
+  useEffect(() => {
+    if (inView && hasNextPage) {
+      fetchNextPage();
+    }
+  }, [inView, hasNextPage, fetchNextPage]);
 
   if (isLoading) {
     return (
@@ -29,6 +61,8 @@ export default function Characters() {
     );
   }
 
+  const allCharacters = data?.pages.flatMap(page => page.characters) ?? [];
+
   return (
     <div className="container py-8 space-y-8">
       <div className="text-center space-y-4">
@@ -45,9 +79,22 @@ export default function Characters() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {characters?.map((character) => (
+        {allCharacters.map((character) => (
           <CharacterCard key={character.id} character={character} />
         ))}
+      </div>
+
+      <div ref={ref} className="flex justify-center py-8">
+        {isFetchingNextPage ? (
+          <div className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading more characters...
+          </div>
+        ) : hasNextPage ? (
+          <p className="text-sm text-muted-foreground">Scroll for more characters</p>
+        ) : allCharacters.length > 0 ? (
+          <p className="text-sm text-muted-foreground">No more characters to load</p>
+        ) : null}
       </div>
 
       <div className="text-center text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 import { messages, characters, users, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser } from "@shared/schema";
 import { db, pool } from "./db";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 
@@ -12,6 +12,8 @@ export interface IStorage {
   clearMessages(characterId: number): Promise<void>;
   getCharacter(id: number): Promise<Character | undefined>;
   getCharacters(): Promise<Character[]>;
+  getCharactersPaginated(offset: number, limit: number): Promise<Character[]>;
+  getTotalCharactersCount(): Promise<number>;
   createCharacter(character: InsertCharacter): Promise<Character>;
 
   // User operations
@@ -66,6 +68,22 @@ export class DatabaseStorage implements IStorage {
 
   async getCharacters(): Promise<Character[]> {
     return await db.select().from(characters);
+  }
+
+  async getCharactersPaginated(offset: number, limit: number): Promise<Character[]> {
+    return await db
+      .select()
+      .from(characters)
+      .limit(limit)
+      .offset(offset)
+      .orderBy(asc(characters.id));
+  }
+
+  async getTotalCharactersCount(): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(characters);
+    return result[0].count;
   }
 
   async createCharacter(insertCharacter: InsertCharacter): Promise<Character> {

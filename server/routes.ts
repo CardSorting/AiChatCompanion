@@ -116,8 +116,18 @@ export function registerRoutes(app: Express): Server {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const characters = await storage.getCharacters();
-      res.json(characters);
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const offset = (page - 1) * limit;
+
+      const characters = await storage.getCharactersPaginated(offset, limit);
+      const total = await storage.getTotalCharactersCount();
+
+      res.json({
+        characters,
+        hasMore: offset + characters.length < total,
+        total
+      });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch characters" });
       console.error('Error fetching characters:', error);
