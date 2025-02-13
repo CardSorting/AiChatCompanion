@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
@@ -22,9 +22,8 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [_, setLocation] = useLocation();
 
-  const { data: chatSessions } = useQuery<(ChatSession & { character: Character })[]>({
+  const { data: sessions } = useQuery<(ChatSession & { character: Character })[]>({
     queryKey: ["/api/chat-sessions"],
-    queryFn: () => fetch("/api/chat-sessions").then(res => res.json()),
   });
 
   const toggleSidebar = () => {
@@ -49,7 +48,7 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
           {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </Button>
       </div>
-      
+
       {!isCollapsed && (
         <ScrollArea className="h-[calc(100%-3rem)] p-2">
           <div className="space-y-2">
@@ -61,8 +60,8 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
               <UserIcon className="h-4 w-4" />
               New Chat
             </Button>
-            
-            {chatSessions?.map((session) => (
+
+            {Array.isArray(sessions) && sessions.map((session) => (
               <Button
                 key={session.id}
                 variant={currentCharacterId === session.characterId ? "secondary" : "ghost"}
