@@ -1,4 +1,5 @@
 import { ConfigureCharacterRequest } from "@shared/schema";
+import { CharacterParser } from "./character-parser";
 
 // the newest Anthropic model is "claude-3-5-sonnet-20241022" which was released October 22, 2024
 const generateCharacter = async (name?: string): Promise<Partial<ConfigureCharacterRequest>> => {
@@ -54,12 +55,8 @@ Format the response in JSON with these keys exactly:
     const data = await response.json();
     const content = data.choices[0].message.content;
 
-    try {
-      return JSON.parse(content);
-    } catch (parseError) {
-      console.error("Failed to parse API response:", content);
-      throw new Error("Failed to parse character data");
-    }
+    // Use the CharacterParser to handle the response
+    return CharacterParser.parseCharacter(content);
   } catch (error) {
     console.error("Error generating character:", error);
     throw error;
