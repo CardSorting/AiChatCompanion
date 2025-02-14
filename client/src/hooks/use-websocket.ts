@@ -14,13 +14,26 @@ export function useWebSocket() {
 
     const connect = () => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const host = window.location.host;
+      if (!host) {
+        console.error('Failed to get host from window.location');
+        return;
+      }
+
+      const wsUrl = `${protocol}//${host}/ws`;
+      console.log('Connecting to WebSocket:', wsUrl);
 
       try {
         ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {
           console.log('WebSocket connected');
+          // Start heartbeat after successful connection
+          heartbeatInterval = setInterval(() => {
+            if (ws?.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'pong' }));
+            }
+          }, 30000);
         };
 
         ws.onmessage = (event) => {
@@ -36,6 +49,11 @@ export function useWebSocket() {
 
         ws.onerror = (error) => {
           console.error('WebSocket error:', error);
+          toast({
+            variant: "destructive",
+            title: "Connection Error",
+            description: "Failed to connect to chat server. Some features may be limited.",
+          });
         };
 
         ws.onclose = () => {
@@ -44,6 +62,8 @@ export function useWebSocket() {
             clearInterval(heartbeatInterval);
             heartbeatInterval = null;
           }
+          // Attempt to reconnect after a delay
+          setTimeout(connect, 5000);
         };
 
       } catch (error) {
@@ -59,7 +79,7 @@ export function useWebSocket() {
     connect();
 
     return () => {
-      if (ws) {
+      if (ws?.readyState === WebSocket.OPEN) {
         ws.close();
       }
       if (heartbeatInterval) {

@@ -14,6 +14,12 @@ import { ProtectedRoute } from "@/lib/protected-route";
 import { Helmet } from "react-helmet";
 import { useWebSocket } from "@/hooks/use-websocket";
 
+// Separate component for WebSocket connection
+function WebSocketHandler() {
+  useWebSocket();
+  return null;
+}
+
 function Router() {
   return (
     <Switch>
@@ -31,8 +37,6 @@ function Router() {
 }
 
 function App() {
-  useWebSocket();  // Added WebSocket connection hook
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -46,6 +50,8 @@ function App() {
           <main id="main-content" className="flex-1" role="main">
             <Router />
           </main>
+          {/* WebSocket connection is established only when auth is available */}
+          <WebSocketHandler />
         </div>
         <Toaster />
       </AuthProvider>
