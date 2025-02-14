@@ -1,4 +1,4 @@
-import { messages, characters, users, chatSessions, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser, type ChatSession, type InsertChatSession } from "@shared/schema";
+import { messages, characters, users, chatSessions, type Message, type InsertMessage, type Character, type InsertCharacter, type User, type InsertUser, type ChatSession, type InsertChatSession, type UpdateProfile } from "@shared/schema";
 import { db, pool } from "./db";
 import { asc, eq, sql, desc } from "drizzle-orm";
 import session from "express-session";
@@ -7,63 +7,60 @@ import connectPg from "connect-pg-simple";
 const PostgresSessionStore = connectPg(session);
 
 export interface IStorage {
-  // Existing message operations
   getMessages(characterId: number): Promise<(Message & { sender?: User })[]>;
   createMessage(message: InsertMessage): Promise<Message>;
   clearMessages(characterId: number): Promise<void>;
-
-  // Existing character operations
   getCharacter(id: number): Promise<Character | undefined>;
   getCharacters(): Promise<Character[]>;
   getCharactersPaginated(offset: number, limit: number): Promise<Character[]>;
   getTotalCharactersCount(): Promise<number>;
   createCharacter(character: InsertCharacter): Promise<Character>;
-
-  // Existing user operations
   createUser(user: InsertUser): Promise<User>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUser(id: number): Promise<User | undefined>;
-
-  // New chat session operations
   createChatSession(session: InsertChatSession): Promise<ChatSession>;
   getChatSessions(userId: number): Promise<(ChatSession & { character: Character })[]>;
   updateSessionLastMessage(sessionId: number): Promise<void>;
-
-  // New profile operations
   updateUserProfile(userId: number, profile: UpdateProfile): Promise<User>;
   getUserProfile(userId: number): Promise<User | undefined>;
-
-  // Session store
   sessionStore: session.Store;
+  getOnlineUsers(): Promise<User[]>;
+  updateUserOnlineStatus(userId: number, isOnline: boolean): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.Store;
 
   constructor() {
-    this.sessionStore = new PostgresSessionStore({ 
+    this.sessionStore = new PostgresSessionStore({
       pool: pool,
       createTableIfMissing: true,
     });
   }
 
-  // Existing message methods
   async getMessages(characterId: number): Promise<(Message & { sender?: User })[]> {
-    return await db
+    const messages = await db
       .select({
-        id: messages.id,
-        role: messages.role,
-        content: messages.content,
-        timestamp: messages.timestamp,
-        characterId: messages.characterId,
-        userId: messages.userId,
-        sender: users
+        message: {
+          id: messages.id,
+          role: messages.role,
+          content: messages.content,
+          timestamp: messages.timestamp,
+          characterId: messages.characterId,
+          userId: messages.userId,
+        },
+        sender: users,
       })
       .from(messages)
       .where(eq(messages.characterId, characterId))
       .leftJoin(users, eq(messages.userId, users.id))
       .orderBy(asc(messages.timestamp));
+
+    return messages.map(({ message, sender }) => ({
+      ...message,
+      sender: sender || undefined,
+    }));
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
@@ -91,7 +88,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.characterId, characterId));
   }
 
-  // Existing character methods
   async getCharacter(id: number): Promise<Character | undefined> {
     const [character] = await db
       .select()
@@ -128,7 +124,6 @@ export class DatabaseStorage implements IStorage {
     return character;
   }
 
-  // Existing user methods
   async createUser(user: InsertUser): Promise<User> {
     const [newUser] = await db
       .insert(users)
@@ -161,7 +156,6 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  // New chat session methods
   async createChatSession(insertSession: InsertChatSession): Promise<ChatSession> {
     const [session] = await db
       .insert(chatSessions)
@@ -193,7 +187,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(chatSessions.id, sessionId));
   }
 
-  // New profile methods
   async updateUserProfile(userId: number, profile: UpdateProfile): Promise<User> {
     const [updatedUser] = await db
       .update(users)
@@ -210,10 +203,23 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId));
     return user;
   }
+
+  async getOnlineUsers(): Promise<User[]> {
+    return await db
+      .select()
+      .from(users)
+      .orderBy(desc(users.isOnline), desc(users.lastSeen));
+  }
+
+  async updateUserOnlineStatus(userId: number, isOnline: boolean): Promise<void> {
+    await db
+      .update(users)
+      .set({
+        isOnline: isOnline,
+        lastSeen: new Date()
+      })
+      .where(eq(users.id, userId));
+  }
 }
 
 export const storage = new DatabaseStorage();
-
-interface UpdateProfile {
-  [key: string]: any;
-}

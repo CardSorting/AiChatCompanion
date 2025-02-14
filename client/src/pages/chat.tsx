@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { ChatSidebar } from "@/components/chat/chat-sidebar";
+import { UserList } from "@/components/chat/user-list";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Message, Character } from "@shared/schema";
@@ -152,6 +153,7 @@ export default function Chat({ params }: ChatProps) {
             />
           </div>
         </main>
+        <UserList />
       </div>
     </>
   );

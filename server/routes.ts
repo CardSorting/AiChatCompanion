@@ -9,6 +9,10 @@ import path from 'path';
 import { setupAuth } from "./auth";
 import type { User as ExpressUser } from "@shared/schema";
 import sitemapRouter from './routes/sitemap';
+import { db } from './db';
+import { eq, desc } from 'drizzle-orm';
+import { users } from '@shared/schema';
+import passport from "passport";
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY environment variable is required");
@@ -119,8 +123,8 @@ export function registerRoutes(app: Express): Server {
       res.json(userWithoutPassword);
     } catch (error) {
       if (error instanceof ZodError) {
-        return res.status(400).json({ 
-          message: "Validation error", 
+        return res.status(400).json({
+          message: "Validation error",
           errors: error.errors.map(e => ({
             path: e.path.join('.'),
             message: e.message
@@ -278,8 +282,8 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error creating character:', error);
       if (error instanceof ZodError) {
-        return res.status(400).json({ 
-          message: "Validation error", 
+        return res.status(400).json({
+          message: "Validation error",
           errors: error.errors.map(e => ({
             path: e.path.join('.'),
             message: e.message
@@ -287,7 +291,7 @@ export function registerRoutes(app: Express): Server {
         });
       } else {
         console.error('Detailed error:', error);
-        return res.status(500).json({ 
+        return res.status(500).json({
           message: "Failed to create character",
           error: error instanceof Error ? error.message : 'Unknown error'
         });
@@ -319,8 +323,8 @@ export function registerRoutes(app: Express): Server {
       const userId = (req.user as ExpressUser).id;
 
       if (!character) {
-        return res.status(404).json({ 
-          message: "Character not found" 
+        return res.status(404).json({
+          message: "Character not found"
         });
       }
 
@@ -346,9 +350,9 @@ export function registerRoutes(app: Express): Server {
       const completion = await openai.chat.completions.create({
         model: "sophosympatheia/rogue-rose-103b-v0.2:free",
         messages: [
-          { 
-            role: "system", 
-            content: character.systemPrompt 
+          {
+            role: "system",
+            content: character.systemPrompt
           },
           ...messages.map(m => ({
             role: m.role as "user" | "assistant",
@@ -418,6 +422,50 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error creating new chat session:', error);
       res.status(500).json({ message: "Failed to create new chat session" });
+    }
+  });
+
+
+  // Add new chat users route
+  app.get("/api/chat-users", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const allUsers = await storage.getOnlineUsers();
+      res.json(allUsers);
+    } catch (error) {
+      console.error('Error fetching chat users:', error);
+      res.status(500).json({ message: "Failed to fetch chat users" });
+    }
+  });
+
+  // Update user online status on login
+  app.post("/api/auth/login", passport.authenticate("local"), async (req, res) => {
+    try {
+      const userId = (req.user as ExpressUser).id;
+      await storage.updateUserOnlineStatus(userId, true);
+      const { password, ...userWithoutPassword } = req.user as ExpressUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error('Error updating user online status:', error);
+      res.status(500).json({ message: "Failed to update user status" });
+    }
+  });
+
+  // Update user offline status on logout
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      if (req.user) {
+        const userId = (req.user as ExpressUser).id;
+        await storage.updateUserOnlineStatus(userId, false);
+      }
+      req.logout(() => {
+        res.json({ message: "Logged out successfully" });
+      });
+    } catch (error) {
+      console.error('Error updating user offline status:', error);
+      res.status(500).json({ message: "Failed to update user status" });
     }
   });
 

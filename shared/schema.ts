@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -8,7 +8,7 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
   characterId: integer("character_id").notNull(),
-  userId: integer("user_id"), // Add userId field
+  userId: integer("user_id"), 
 });
 
 export const characters = pgTable("characters", {
@@ -33,6 +33,8 @@ export const users = pgTable("users", {
   avatarColor: text("avatar_color").default('#6366f1'),
   bio: text("bio"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  isOnline: boolean("is_online").default(false).notNull(),
+  lastSeen: timestamp("last_seen").defaultNow().notNull(),
 });
 
 export const chatSessions = pgTable("chat_sessions", {
@@ -69,6 +71,8 @@ export const insertUserSchema = createInsertSchema(users)
     displayName: true,
     avatarColor: true,
     bio: true,
+    isOnline: true,
+    lastSeen: true,
   })
   .extend({
     password: z.string().min(6, "Password must be at least 6 characters"),
@@ -76,6 +80,8 @@ export const insertUserSchema = createInsertSchema(users)
     displayName: z.string().optional(),
     avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color format").optional(),
     bio: z.string().max(160, "Bio must be 160 characters or less").optional(),
+    isOnline: z.boolean().optional(),
+    lastSeen: z.date().optional(),
   });
 
 export const updateProfileSchema = insertUserSchema
