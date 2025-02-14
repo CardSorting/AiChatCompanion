@@ -13,6 +13,90 @@ import { db } from './db';
 import { eq, desc } from 'drizzle-orm';
 import { users } from '@shared/schema';
 import passport from "passport";
+import { WebSocketServer, WebSocket } from 'ws';
+import type { IncomingMessage } from 'http';
+import type { Session } from 'express-session';
+
+// Extend IncomingMessage to include session
+declare module 'http' {
+  interface IncomingMessage {
+    session?: Session & {
+      passport?: {
+        user?: number;
+      };
+    };
+  }
+}
+
+const userSockets = new Map<number, WebSocket>();
+const HEARTBEAT_INTERVAL = 30000; // 30 seconds
+
+function setupWebSocket(httpServer: Server) {
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', async (ws, req) => {
+    try {
+      if (!req.session?.passport?.user) {
+        console.log('WebSocket connection rejected: No authenticated user');
+        ws.close(1008, 'Authentication required');
+        return;
+      }
+
+      const userId = req.session.passport.user;
+      console.log(`WebSocket connected for user ${userId}`);
+
+      // Clean up any existing socket for this user
+      const existingSocket = userSockets.get(userId);
+      if (existingSocket) {
+        existingSocket.close();
+        userSockets.delete(userId);
+      }
+
+      userSockets.set(userId, ws);
+      await storage.updateUserOnlineStatus(userId, true);
+
+      // Send initial heartbeat
+      ws.send(JSON.stringify({ type: 'ping' }));
+
+      // Set up heartbeat
+      const heartbeat = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, HEARTBEAT_INTERVAL);
+
+      ws.on('message', async (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          if (data.type === 'pong') {
+            await storage.updateUserOnlineStatus(userId, true);
+          }
+        } catch (error) {
+          console.error('WebSocket message error:', error);
+        }
+      });
+
+      ws.on('close', async () => {
+        clearInterval(heartbeat);
+        userSockets.delete(userId);
+        await storage.updateUserOnlineStatus(userId, false);
+        console.log(`WebSocket disconnected for user ${userId}`);
+      });
+
+      ws.on('error', async (error) => {
+        console.error(`WebSocket error for user ${userId}:`, error);
+        clearInterval(heartbeat);
+        userSockets.delete(userId);
+        await storage.updateUserOnlineStatus(userId, false);
+      });
+    } catch (error) {
+      console.error('Error in WebSocket connection handler:', error);
+      ws.close(1011, 'Internal server error');
+    }
+  });
+
+  return wss;
+}
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY environment variable is required");
@@ -100,6 +184,7 @@ async function seedSampleCharacters() {
     console.error("Error seeding sample characters:", error);
   }
 }
+
 
 export function registerRoutes(app: Express): Server {
   setupAuth(app);
@@ -470,5 +555,6 @@ export function registerRoutes(app: Express): Server {
   });
 
   const httpServer = createServer(app);
+  setupWebSocket(httpServer);
   return httpServer;
 }

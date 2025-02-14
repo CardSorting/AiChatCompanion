@@ -23,12 +23,33 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
 
+  // Return early with loading state if user is not available yet
+  if (!user) {
+    return (
+      <div className="container max-w-2xl py-8">
+        <Card className="p-6">
+          <div className="animate-pulse space-y-4">
+            <div className="h-8 w-1/3 bg-accent rounded"></div>
+            <div className="space-y-2">
+              <div className="h-4 w-1/4 bg-accent rounded"></div>
+              <div className="h-10 bg-accent rounded"></div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-4 w-1/4 bg-accent rounded"></div>
+              <div className="h-10 bg-accent rounded"></div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   const form = useForm<UpdateProfile>({
     resolver: zodResolver(updateProfileSchema),
     defaultValues: {
-      displayName: user?.displayName || "",
-      avatarColor: user?.avatarColor || "#6366f1",
-      bio: user?.bio || "",
+      displayName: user.displayName || "",
+      avatarColor: user.avatarColor || "#6366f1",
+      bio: user.bio || "",
     },
   });
 
@@ -59,10 +80,6 @@ export default function ProfilePage() {
   const onSubmit = (data: UpdateProfile) => {
     updateProfileMutation.mutate(data);
   };
-
-  if (!user) {
-    return null;
-  }
 
   return (
     <div className="container max-w-2xl py-8">

@@ -12,6 +12,7 @@ import AuthPage from "@/pages/auth-page";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { Helmet } from "react-helmet";
+import { useWebSocket } from "@/hooks/use-websocket";
 
 function Router() {
   return (
@@ -30,6 +31,8 @@ function Router() {
 }
 
 function App() {
+  useWebSocket();  // Added WebSocket connection hook
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

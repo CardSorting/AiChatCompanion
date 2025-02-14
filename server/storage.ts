@@ -168,7 +168,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getChatSessions(userId: number): Promise<(ChatSession & { character: Character })[]> {
-    return await db
+    const results = await db
       .select({
         id: chatSessions.id,
         characterId: chatSessions.characterId,
@@ -181,6 +181,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(chatSessions.userId, userId))
       .leftJoin(characters, eq(chatSessions.characterId, characters.id))
       .orderBy(desc(chatSessions.lastMessageTimestamp));
+
+    return results.map(result => ({
+      id: result.id,
+      characterId: result.characterId,
+      userId: result.userId,
+      lastMessageTimestamp: result.lastMessageTimestamp,
+      createdAt: result.createdAt,
+      character: result.character!
+    }));
   }
 
   async updateSessionLastMessage(sessionId: number): Promise<void> {
