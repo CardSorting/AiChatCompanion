@@ -54,6 +54,11 @@ function setupWebSocket(httpServer: Server) {
           secret: process.env.SESSION_SECRET || 'your-secret-key',
           resave: false,
           saveUninitialized: false,
+          cookie: {
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 24 * 60 * 60 * 1000, // 24 hours
+          }
         });
 
         // Promisify session parsing
@@ -557,13 +562,19 @@ export function registerRoutes(app: Express): Server {
   });
 
 
-  // Add new chat users route
+  // Update chat users route to properly handle online status
   app.get("/api/chat-users", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
+      // Get users and sort by online status and last seen time
       const allUsers = await storage.getOnlineUsers();
+
+      // Update current user's online status
+      const userId = (req.user as ExpressUser).id;
+      await storage.updateUserOnlineStatus(userId, true);
+
       res.json(allUsers);
     } catch (error) {
       console.error('Error fetching chat users:', error);
@@ -601,6 +612,6 @@ export function registerRoutes(app: Express): Server {
   });
 
   const httpServer = createServer(app);
-  const wss = setupWebSocket(httpServer); // Assign the returned wss to a variable
+  const wss = setupWebSocket(httpServer);
   return httpServer;
 }

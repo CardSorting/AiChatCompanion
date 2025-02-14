@@ -16,21 +16,25 @@ export function useWebSocket() {
     const MAX_RECONNECT_ATTEMPTS = 5;
 
     const connect = () => {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const host = window.location.host;
-      if (!host) {
-        console.error('Failed to get host from window.location');
+      // Get the current origin from window.location
+      const origin = window.location.origin;
+      if (!origin) {
+        console.error('Failed to get origin from window.location');
         return;
       }
 
-      const wsUrl = `${protocol}//${host}/ws`;
-      console.log('Connecting to WebSocket:', wsUrl);
+      // Replace http/https with ws/wss
+      const wsProtocol = origin.startsWith('https') ? 'wss:' : 'ws:';
+      const wsOrigin = origin.replace(/^http(s)?:/, wsProtocol);
+      const wsUrl = `${wsOrigin}/ws`;
+
+      console.log('Attempting WebSocket connection to:', wsUrl);
 
       try {
         ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {
-          console.log('WebSocket connected');
+          console.log('WebSocket connected successfully');
           reconnectAttempts = 0; // Reset reconnect attempts on successful connection
 
           // Start heartbeat after successful connection
@@ -48,7 +52,7 @@ export function useWebSocket() {
               ws?.send(JSON.stringify({ type: 'pong' }));
             }
           } catch (error) {
-            console.error('WebSocket message error:', error);
+            console.error('WebSocket message parsing error:', error);
           }
         };
 
@@ -64,7 +68,7 @@ export function useWebSocket() {
         };
 
         ws.onclose = () => {
-          console.log('WebSocket disconnected');
+          console.log('WebSocket connection closed');
           if (heartbeatInterval) {
             clearInterval(heartbeatInterval);
             heartbeatInterval = null;
@@ -76,6 +80,13 @@ export function useWebSocket() {
             reconnectAttempts++;
             console.log(`Attempting to reconnect in ${delay}ms (attempt ${reconnectAttempts})`);
             reconnectTimeout = setTimeout(connect, delay);
+          } else {
+            console.log('Max reconnection attempts reached');
+            toast({
+              variant: "destructive",
+              title: "Connection Lost",
+              description: "Could not reconnect to the chat server. Please refresh the page.",
+            });
           }
         };
 
