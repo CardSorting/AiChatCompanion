@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Chat from "@/pages/chat";
 import Characters from "@/pages/characters";
 import NewCharacter from "@/pages/new-character";
+import Profile from "@/pages/profile";
 import AuthPage from "@/pages/auth-page";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -21,6 +22,7 @@ function Router() {
       </Route>
       <ProtectedRoute path="/characters" component={Characters} />
       <ProtectedRoute path="/characters/new" component={NewCharacter} />
+      <ProtectedRoute path="/profile" component={Profile} />
       <Route path="/auth" component={AuthPage} />
       <Route component={NotFound} />
     </Switch>
