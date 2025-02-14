@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
   Clock,
   Menu,
-  User as UserIcon
+  User as UserIcon,
+  PlusCircle
 } from "lucide-react";
 import {
   Sheet,
@@ -21,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import type { Character, ChatSession } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 interface ChatSidebarProps {
   currentCharacterId?: number;
@@ -30,14 +33,47 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [_, setLocation] = useLocation();
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: sessions } = useQuery<(ChatSession & { character: Character })[]>({
     queryKey: ["/api/chat-sessions", user?.id],
-    enabled: !!user, // Only fetch if user is authenticated
+    enabled: !!user,
+  });
+
+  const newChatMutation = useMutation({
+    mutationFn: async (characterId: number) => {
+      const res = await apiRequest("POST", `/api/characters/${characterId}/new-chat`);
+      if (!res.ok) {
+        throw new Error('Failed to create new chat session');
+      }
+      return res.json();
+    },
+    onSuccess: (_, characterId) => {
+      // Invalidate queries to refresh the data
+      queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/chat-sessions", user?.id] });
+      // Reload the current chat page to show the new empty chat
+      window.location.reload();
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create new chat session",
+      });
+    },
   });
 
   const toggleSidebar = () => {
     setIsCollapsed(!isCollapsed);
+  };
+
+  const handleNewChat = () => {
+    if (currentCharacterId) {
+      newChatMutation.mutate(currentCharacterId);
+    } else {
+      setLocation("/characters");
+    }
   };
 
   const SidebarContent = () => (
@@ -45,10 +81,19 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
       <Button
         variant="outline"
         className="w-full justify-start gap-2"
-        onClick={() => setLocation("/characters")}
+        onClick={handleNewChat}
       >
-        <UserIcon className="h-4 w-4" />
-        New Chat
+        {currentCharacterId ? (
+          <>
+            <PlusCircle className="h-4 w-4" />
+            New Chat with Current Character
+          </>
+        ) : (
+          <>
+            <UserIcon className="h-4 w-4" />
+            Choose Character
+          </>
+        )}
       </Button>
 
       {Array.isArray(sessions) && sessions.map((session) => (

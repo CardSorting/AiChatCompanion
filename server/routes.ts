@@ -319,6 +319,52 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  app.post("/api/characters/:id/new-chat", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const characterId = parseInt(req.params.id);
+      const userId = (req.user as User).id;
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Clear existing messages for this character
+      await storage.clearMessages(characterId);
+
+      // Create a new chat session
+      const session = await storage.createChatSession({
+        characterId,
+        userId,
+      });
+
+      // Create initial greeting message
+      let greetingContent = `*${character.characterName} appears before you*\n\n`;
+      if (character.background) {
+        greetingContent += `${character.background}\n\n`;
+      }
+      greetingContent += `"Greetings, I am ${character.characterName}. Let's start a new conversation."`;
+
+      await storage.createMessage({
+        role: "assistant",
+        content: greetingContent,
+        characterId,
+      });
+
+      res.json({ session, message: "New chat session created successfully" });
+    } catch (error) {
+      console.error('Error creating new chat session:', error);
+      res.status(500).json({ message: "Failed to create new chat session" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
