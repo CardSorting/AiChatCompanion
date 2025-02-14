@@ -179,6 +179,11 @@ export class DatabaseStorage implements IStorage {
       .set({ lastMessageTimestamp: new Date() })
       .where(eq(chatSessions.id, sessionId));
   }
+
+  // Add getAllCharacters method to DatabaseStorage class
+  async getAllCharacters(): Promise<Character[]> {
+    return await db.select().from(characters);
+  }
 }
 
 export const storage = new DatabaseStorage();

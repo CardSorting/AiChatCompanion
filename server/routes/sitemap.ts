@@ -19,12 +19,12 @@ router.get('/sitemap.xml', async (req, res) => {
     }
 
     // Get all characters to include in sitemap
-    const characters = await storage.getAllCharacters();
+    const characters = await storage.getCharacters();
     sitemapGenerator.addCharacterRoutes(characters);
 
     // Generate new sitemap
     const sitemap = await sitemapGenerator.generateSitemap();
-    
+
     // Update cache
     sitemapCache = {
       data: sitemap,
