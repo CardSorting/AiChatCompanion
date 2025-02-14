@@ -21,7 +21,7 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
     "identifier": chatId,
     "provider": {
       "@type": "Organization",
-      "name": "AI Character Chat",
+      "name": "MatrixMingle",
       "url": import.meta.env.VITE_SITE_URL
     },
     "mainEntityOfPage": {
@@ -47,8 +47,8 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
 
   return (
     <PageSEO
-      title={`Chat with ${character.name} - AI Character Chat`}
-      description={`Have an interactive conversation with ${character.name}. Experience unique AI-powered character interactions and immersive storytelling.`}
+      title={`Chat with ${character.name} - MatrixMingle`}
+      description={`Have an interactive conversation with ${character.name} on MatrixMingle. Experience unique AI-powered character interactions and immersive storytelling.`}
       type="article"
       schema={chatSchema}
       keywords={[
@@ -59,10 +59,11 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
         "AI roleplay",
         "virtual companion",
         "AI storytelling",
-        "real-time chat"
+        "real-time chat",
+        "MatrixMingle"
       ]}
       breadcrumbs={breadcrumbs}
-      author="AI Character Chat"
+      author="MatrixMingle"
       noindex={!chatId} // Don't index empty chat pages
     />
   );

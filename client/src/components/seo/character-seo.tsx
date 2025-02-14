@@ -19,8 +19,8 @@ export function CharacterSEO({ character, breadcrumbs }: CharacterSEOProps) {
 
   return (
     <PageSEO
-      title={`${character.name} - AI Character Chat`}
-      description={`Chat with ${character.name}. ${character.description.slice(0, 150)}...`}
+      title={`${character.name} - MatrixMingle`}
+      description={`Chat with ${character.name} on MatrixMingle. ${character.description.slice(0, 150)}...`}
       image={character.image}
       type="character"
       keywords={[
@@ -29,11 +29,12 @@ export function CharacterSEO({ character, breadcrumbs }: CharacterSEOProps) {
         character.name,
         "AI chat",
         "interactive character",
-        "AI conversation"
+        "AI conversation",
+        "MatrixMingle"
       ]}
       breadcrumbs={breadcrumbs || defaultBreadcrumbs}
       schema={generateCharacterSchema(character)}
-      author="AI Character Chat"
+      author="MatrixMingle"
       publishedTime={character.dateCreated}
     />
   );

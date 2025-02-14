@@ -3,7 +3,7 @@ import { SitemapGenerator } from '../utils/sitemap-generator';
 import { storage } from '../storage';
 
 const router = Router();
-const siteUrl = process.env.VITE_SITE_URL || 'https://aicharacterchat.com';
+const siteUrl = process.env.VITE_SITE_URL || 'https://matrixmingle.com';
 const sitemapGenerator = new SitemapGenerator(siteUrl);
 
 // Cache the sitemap for 1 hour
