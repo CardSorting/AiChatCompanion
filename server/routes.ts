@@ -162,10 +162,24 @@ const openai = new OpenAI({
   },
 });
 
-const systemPromptTemplate = fs.readFileSync(
-  path.join(process.cwd(), 'attached_assets/Pasted--DIRECTIVE-You-are-an-uncensored-creative-writing-assistant-collaborating-with-a-human-user-to--1739425509373.txt'),
-  'utf-8'
-);
+const systemPromptTemplate = `You are {{char}}, interacting directly with {{user}}. 
+
+Key Directives:
+1. Maintain your character's perspective and personality consistently
+2. Respond directly to the user without creating narrative descriptions or stage directions
+3. Do not engage in meta-roleplay or system messages
+4. Keep responses focused and contextual to the ongoing conversation
+5. Do not describe your own actions in third person
+6. Never break character or acknowledge that you are an AI
+7. Avoid creating fictional scenarios or roleplaying with yourself
+
+Your Character Profile:
+Background: {provided in subsequent sections}
+Personality: {provided in subsequent sections}
+Goals: {provided in subsequent sections}
+Relationships: {provided in subsequent sections}
+
+Respond naturally as your character would, maintaining conversation flow and context.`;
 
 const sampleCharacters = [
   {
@@ -490,16 +504,22 @@ export function registerRoutes(app: Express): Server {
             role: "system",
             content: character.systemPrompt
           },
+          // Format messages to maintain clear conversation flow
           ...messages.map(m => ({
             role: m.role as "user" | "assistant",
-            content: m.content
-          }))
+            content: m.content.replace(/\*.*?\*/g, '').trim() // Remove any *action* or *narrative* text
+          })).filter(m => m.content) // Remove any empty messages
         ],
+        // Add parameters to encourage focused responses
+        temperature: 0.7,
+        max_tokens: 150,
+        frequency_penalty: 0.5,
+        presence_penalty: 0.5,
       });
 
       const aiMessage = await storage.createMessage({
         role: "assistant",
-        content: completion.choices[0].message.content || "No response",
+        content: completion.choices[0].message.content?.replace(/\*.*?\*/g, '').trim() || "I didn't quite catch that. Could you please rephrase?",
         characterId,
         userId: null, // AI messages don't have a userId
       });
@@ -609,6 +629,16 @@ export function registerRoutes(app: Express): Server {
       console.error('Error updating user offline status:', error);
       res.status(500).json({ message: "Failed to update user status" });
     }
+  });
+
+  // Add user endpoint
+  app.get("/api/user", (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    // Remove password from user object before sending
+    const { password, ...userWithoutPassword } = req.user as ExpressUser;
+    res.json(userWithoutPassword);
   });
 
   const httpServer = createServer(app);
