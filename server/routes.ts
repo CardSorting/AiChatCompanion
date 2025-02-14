@@ -16,6 +16,7 @@ import passport from "passport";
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage } from 'http';
 import type { Session } from 'express-session';
+import session from "express-session";
 
 // Extend IncomingMessage to include session
 declare module 'http' {
@@ -32,7 +33,52 @@ const userSockets = new Map<number, WebSocket>();
 const HEARTBEAT_INTERVAL = 30000; // 30 seconds
 
 function setupWebSocket(httpServer: Server) {
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const wss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws',
+    verifyClient: async (info, cb) => {
+      try {
+        const req = info.req;
+        if (!req.headers.cookie) {
+          console.log('WebSocket connection rejected: No cookie');
+          cb(false, 401, 'Unauthorized');
+          return;
+        }
+
+        console.log('WebSocket upgrade request headers:', req.headers);
+        console.log('Cookies received:', req.headers.cookie);
+
+        // Parse session from cookie
+        const sessionParser = session({
+          store: storage.sessionStore,
+          secret: process.env.SESSION_SECRET || 'your-secret-key',
+          resave: false,
+          saveUninitialized: false,
+        });
+
+        // Promisify session parsing
+        await new Promise((resolve) => {
+          sessionParser(req as any, {} as any, () => {
+            console.log('Session after parsing:', req.session);
+            resolve(undefined);
+          });
+        });
+
+        if (!req.session?.passport?.user) {
+          console.log('WebSocket connection rejected: No authenticated user');
+          console.log('Session state:', req.session);
+          cb(false, 401, 'Unauthorized');
+          return;
+        }
+
+        console.log('WebSocket connection authorized for user:', req.session.passport.user);
+        cb(true);
+      } catch (error) {
+        console.error('Error in verifyClient:', error);
+        cb(false, 500, 'Internal Server Error');
+      }
+    }
+  });
 
   wss.on('connection', async (ws, req) => {
     try {
@@ -555,6 +601,6 @@ export function registerRoutes(app: Express): Server {
   });
 
   const httpServer = createServer(app);
-  setupWebSocket(httpServer);
+  const wss = setupWebSocket(httpServer); // Assign the returned wss to a variable
   return httpServer;
 }

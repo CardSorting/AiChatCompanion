@@ -11,6 +11,9 @@ export function useWebSocket() {
 
     let ws: WebSocket | null = null;
     let heartbeatInterval: NodeJS.Timeout | null = null;
+    let reconnectTimeout: NodeJS.Timeout | null = null;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT_ATTEMPTS = 5;
 
     const connect = () => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -28,6 +31,8 @@ export function useWebSocket() {
 
         ws.onopen = () => {
           console.log('WebSocket connected');
+          reconnectAttempts = 0; // Reset reconnect attempts on successful connection
+
           // Start heartbeat after successful connection
           heartbeatInterval = setInterval(() => {
             if (ws?.readyState === WebSocket.OPEN) {
@@ -49,11 +54,13 @@ export function useWebSocket() {
 
         ws.onerror = (error) => {
           console.error('WebSocket error:', error);
-          toast({
-            variant: "destructive",
-            title: "Connection Error",
-            description: "Failed to connect to chat server. Some features may be limited.",
-          });
+          if (reconnectAttempts === 0) {
+            toast({
+              variant: "destructive",
+              title: "Connection Error",
+              description: "Failed to connect to chat server. Some features may be limited.",
+            });
+          }
         };
 
         ws.onclose = () => {
@@ -62,8 +69,14 @@ export function useWebSocket() {
             clearInterval(heartbeatInterval);
             heartbeatInterval = null;
           }
-          // Attempt to reconnect after a delay
-          setTimeout(connect, 5000);
+
+          // Attempt to reconnect after a delay, with increasing backoff
+          if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+            const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+            reconnectAttempts++;
+            console.log(`Attempting to reconnect in ${delay}ms (attempt ${reconnectAttempts})`);
+            reconnectTimeout = setTimeout(connect, delay);
+          }
         };
 
       } catch (error) {
@@ -84,6 +97,9 @@ export function useWebSocket() {
       }
       if (heartbeatInterval) {
         clearInterval(heartbeatInterval);
+      }
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
       }
     };
   }, [user, toast]);
