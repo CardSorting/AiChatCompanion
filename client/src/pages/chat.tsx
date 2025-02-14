@@ -12,6 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 import { PageSEO } from "@/components/seo/page-seo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
+import { useChatWebSocket } from "@/hooks/use-chat-websocket";
 
 interface ChatProps {
   params: {
@@ -25,6 +26,7 @@ export default function Chat({ params }: ChatProps) {
   const [_, setLocation] = useLocation();
   const characterId = parseInt(params.id);
   const { user, isLoading: authLoading } = useAuth();
+  const { connected } = useChatWebSocket(characterId);
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
     queryKey: ["/api/messages", characterId, user?.id],
@@ -77,6 +79,14 @@ export default function Chat({ params }: ChatProps) {
   });
 
   const handleSend = (content: string) => {
+    if (!connected) {
+      toast({
+        variant: "destructive",
+        title: "Connection Error",
+        description: "You are currently offline. Please check your connection and try again.",
+      });
+      return;
+    }
     messageMutation.mutate(content);
   };
 
@@ -121,8 +131,8 @@ export default function Chat({ params }: ChatProps) {
   return (
     <>
       <PageSEO
-        title={`Chat with ${character.characterName} | AI Character Chat`}
-        description={`Have an interactive conversation with ${character.characterName}. ${character.description || ''}`}
+        title={`Chat with ${character?.characterName} | AI Character Chat`}
+        description={`Have an interactive conversation with ${character?.characterName}. ${character?.description || ''}`}
         type="article"
         canonicalPath={`/chat/${characterId}`}
       />
@@ -131,8 +141,8 @@ export default function Chat({ params }: ChatProps) {
         <main className="flex-1 flex flex-col min-w-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <header className="h-14 px-4 border-b flex items-center gap-3 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
             <div className="flex-1 min-w-0">
-              <h1 className="text-lg font-semibold truncate">{character.characterName}</h1>
-              <p className="text-sm text-muted-foreground truncate">{character.description || 'AI Character'}</p>
+              <h1 className="text-lg font-semibold truncate">{character?.characterName}</h1>
+              <p className="text-sm text-muted-foreground truncate">{character?.description || 'AI Character'}</p>
             </div>
           </header>
           <ScrollArea 
@@ -143,7 +153,7 @@ export default function Chat({ params }: ChatProps) {
             <MessageList 
               messages={messages || []} 
               isLoading={messagesLoading}
-              characterName={character.characterName}
+              characterName={character?.characterName || ''}
             />
           </ScrollArea>
           <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
