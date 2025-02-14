@@ -15,7 +15,13 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
     return (
       <div className="space-y-4">
         {[...Array(3)].map((_, i) => (
-          <Skeleton key={i} className="h-20 w-full" />
+          <div key={i} className="flex items-start gap-3 animate-pulse">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <div className="space-y-2 flex-1">
+              <Skeleton className="h-16 w-[60%]" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          </div>
         ))}
       </div>
     );
@@ -24,24 +30,29 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
   if (messages.length === 0) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
-        No messages yet. Start a conversation!
+        <p>No messages yet. Start a conversation!</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-4">
       {messages.map((message) => {
         const isUser = message.role === "user";
         return (
           <div
             key={message.id}
             className={cn(
-              "flex gap-3",
+              "group flex gap-3 transition-opacity",
               isUser ? "flex-row-reverse" : "flex-row"
             )}
           >
-            <Avatar className={cn("h-8 w-8", isUser ? "bg-primary" : "bg-muted")}>
+            <Avatar 
+              className={cn(
+                "h-8 w-8 shrink-0 select-none", 
+                isUser ? "bg-primary" : "bg-muted"
+              )}
+            >
               <AvatarFallback>
                 {isUser ? (
                   <User className="h-4 w-4" />
@@ -50,12 +61,12 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                 )}
               </AvatarFallback>
             </Avatar>
-            <div className={cn("flex flex-col max-w-[80%] gap-1")}>
+            <div className={cn("flex flex-col gap-1 min-w-0", isUser && "items-end")}>
               <div
                 className={cn(
-                  "rounded-lg px-4 py-2 text-sm",
+                  "rounded-lg px-4 py-2 text-sm max-w-[80%] break-words",
                   isUser
-                    ? "bg-primary text-primary-foreground ml-auto"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-muted"
                 )}
               >
@@ -63,8 +74,8 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
               </div>
               <span 
                 className={cn(
-                  "text-xs text-muted-foreground",
-                  isUser ? "text-right" : "text-left"
+                  "text-xs text-muted-foreground px-1",
+                  "opacity-0 group-hover:opacity-100 transition-opacity"
                 )}
               >
                 {format(new Date(message.timestamp), "h:mm a")}

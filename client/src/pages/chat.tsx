@@ -10,7 +10,8 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { PageSEO } from "@/components/seo/page-seo";
-import { generateChatSchema } from "@/lib/schema-generator";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ChatProps {
   params: {
@@ -91,36 +92,37 @@ export default function Chat({ params }: ChatProps) {
     <>
       <PageSEO
         title={`Chat with ${character.characterName} | AI Character Chat`}
-        description={`Have an interactive conversation with ${character.characterName}. ${character.description}`}
+        description={`Have an interactive conversation with ${character.characterName}. ${character.description || ''}`}
         type="article"
-        schema={generateChatSchema(character)}
         canonicalPath={`/chat/${characterId}`}
       />
       <div className="min-h-screen bg-background">
-        <div className="flex h-screen flex-col md:flex-row">
+        <div className="flex h-[100dvh] overflow-hidden">
           <ChatSidebar currentCharacterId={characterId} />
           <div className="flex-1 flex flex-col">
-            <div className="border-b p-4 flex items-center gap-2">
+            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
               <div className="flex-1">
-                <h2 className="text-lg font-semibold">{character.characterName}</h2>
-                <p className="text-sm text-muted-foreground">Chatting with {character.userName}</p>
+                <h2 className="text-lg font-semibold leading-none">{character.characterName}</h2>
+                <p className="text-sm text-muted-foreground mt-1">Chat session with {character.userName}</p>
               </div>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setLocation("/characters")}
-                className="text-sm text-muted-foreground hover:text-foreground"
+                className="shrink-0"
               >
                 Change Character
-              </button>
+              </Button>
             </div>
-            <div className="flex-1 p-4 overflow-hidden">
-              <div className="h-full flex flex-col">
-                <div className="flex-1 overflow-y-auto" ref={chatContainerRef}>
+            <div className="flex-1 overflow-hidden relative">
+              <div className="absolute inset-0 flex flex-col">
+                <ScrollArea className="flex-1 p-4" ref={chatContainerRef}>
                   <MessageList 
                     messages={messages || []} 
                     isLoading={messagesLoading}
                   />
-                </div>
-                <div className="pt-4">
+                </ScrollArea>
+                <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                   <MessageInput 
                     onSend={handleSend}
                     isLoading={messageMutation.isPending}
