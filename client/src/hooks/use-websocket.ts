@@ -1,29 +1,27 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuth } from './use-auth';
 import { useToast } from './use-toast';
 
 export function useWebSocket() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     if (!user) return;
 
-    let ws: WebSocket | null = null;
-    let heartbeatInterval: NodeJS.Timeout | null = null;
     let reconnectTimeout: NodeJS.Timeout | null = null;
+    let heartbeatInterval: NodeJS.Timeout | null = null;
     let reconnectAttempts = 0;
     const MAX_RECONNECT_ATTEMPTS = 5;
 
     const connect = () => {
-      // Get the current origin from window.location
       const origin = window.location.origin;
       if (!origin) {
         console.error('Failed to get origin from window.location');
         return;
       }
 
-      // Replace http/https with ws/wss
       const wsProtocol = origin.startsWith('https') ? 'wss:' : 'ws:';
       const wsOrigin = origin.replace(/^http(s)?:/, wsProtocol);
       const wsUrl = `${wsOrigin}/ws`;
@@ -31,15 +29,15 @@ export function useWebSocket() {
       console.log('Attempting WebSocket connection to:', wsUrl);
 
       try {
-        ws = new WebSocket(wsUrl);
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
 
         ws.onopen = () => {
           console.log('WebSocket connected successfully');
-          reconnectAttempts = 0; // Reset reconnect attempts on successful connection
+          reconnectAttempts = 0;
 
-          // Start heartbeat after successful connection
           heartbeatInterval = setInterval(() => {
-            if (ws?.readyState === WebSocket.OPEN) {
+            if (ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: 'pong' }));
             }
           }, 30000);
@@ -49,7 +47,7 @@ export function useWebSocket() {
           try {
             const data = JSON.parse(event.data);
             if (data.type === 'ping') {
-              ws?.send(JSON.stringify({ type: 'pong' }));
+              ws.send(JSON.stringify({ type: 'pong' }));
             }
           } catch (error) {
             console.error('WebSocket message parsing error:', error);
@@ -69,12 +67,13 @@ export function useWebSocket() {
 
         ws.onclose = () => {
           console.log('WebSocket connection closed');
+          wsRef.current = null;
+
           if (heartbeatInterval) {
             clearInterval(heartbeatInterval);
             heartbeatInterval = null;
           }
 
-          // Attempt to reconnect after a delay, with increasing backoff
           if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
             const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
             reconnectAttempts++;
@@ -103,8 +102,8 @@ export function useWebSocket() {
     connect();
 
     return () => {
-      if (ws?.readyState === WebSocket.OPEN) {
-        ws.close();
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.close();
       }
       if (heartbeatInterval) {
         clearInterval(heartbeatInterval);
@@ -112,6 +111,9 @@ export function useWebSocket() {
       if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
       }
+      wsRef.current = null;
     };
   }, [user, toast]);
+
+  return wsRef.current;
 }

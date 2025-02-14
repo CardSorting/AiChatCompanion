@@ -4,19 +4,14 @@ import { storage } from "./storage";
 import OpenAI from "openai";
 import { sendMessageSchema, configureCharacterSchema, updateProfileSchema } from "@shared/schema";
 import { ZodError } from "zod";
-import fs from 'fs';
-import path from 'path';
 import { setupAuth } from "./auth";
 import type { User as ExpressUser } from "@shared/schema";
 import sitemapRouter from './routes/sitemap';
-import { db } from './db';
-import { eq, desc } from 'drizzle-orm';
-import { users } from '@shared/schema';
-import passport from "passport";
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage } from 'http';
 import type { Session } from 'express-session';
 import session from "express-session";
+import passport from "passport";
 
 // Extend IncomingMessage to include session
 declare module 'http' {
@@ -32,7 +27,20 @@ declare module 'http' {
 const userSockets = new Map<number, WebSocket>();
 const HEARTBEAT_INTERVAL = 30000; // 30 seconds
 
-function setupWebSocket(httpServer: Server) {
+interface SetupWebSocketParams {
+  app: Express;
+  httpServer: Server;
+}
+
+interface WebSocketMessage {
+  type: string;
+  data?: any;
+  characterId?: number;
+}
+
+let broadcastMessage: (message: any, characterId: number, excludeUserId?: number) => void;
+
+function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
   const wss = new WebSocketServer({ 
     server: httpServer, 
     path: '/ws',
@@ -45,10 +53,6 @@ function setupWebSocket(httpServer: Server) {
           return;
         }
 
-        console.log('WebSocket upgrade request headers:', req.headers);
-        console.log('Cookies received:', req.headers.cookie);
-
-        // Parse session from cookie
         const sessionParser = session({
           store: storage.sessionStore,
           secret: process.env.SESSION_SECRET || 'your-secret-key',
@@ -61,22 +65,18 @@ function setupWebSocket(httpServer: Server) {
           }
         });
 
-        // Promisify session parsing
         await new Promise((resolve) => {
           sessionParser(req as any, {} as any, () => {
-            console.log('Session after parsing:', req.session);
             resolve(undefined);
           });
         });
 
         if (!req.session?.passport?.user) {
           console.log('WebSocket connection rejected: No authenticated user');
-          console.log('Session state:', req.session);
           cb(false, 401, 'Unauthorized');
           return;
         }
 
-        console.log('WebSocket connection authorized for user:', req.session.passport.user);
         cb(true);
       } catch (error) {
         console.error('Error in verifyClient:', error);
@@ -85,18 +85,30 @@ function setupWebSocket(httpServer: Server) {
     }
   });
 
+  // Initialize broadcast function
+  broadcastMessage = (message: any, characterId: number, excludeUserId?: number) => {
+    wss.clients.forEach((client: WebSocket) => {
+      if (client.readyState === WebSocket.OPEN && (client as any).userId !== excludeUserId) {
+        client.send(JSON.stringify({
+          type: 'message',
+          data: message,
+          characterId
+        }));
+      }
+    });
+  };
+
+  // WebSocket connection handler
   wss.on('connection', async (ws, req) => {
     try {
       if (!req.session?.passport?.user) {
-        console.log('WebSocket connection rejected: No authenticated user');
         ws.close(1008, 'Authentication required');
         return;
       }
 
       const userId = req.session.passport.user;
-      console.log(`WebSocket connected for user ${userId}`);
+      (ws as any).userId = userId;
 
-      // Clean up any existing socket for this user
       const existingSocket = userSockets.get(userId);
       if (existingSocket) {
         existingSocket.close();
@@ -109,7 +121,6 @@ function setupWebSocket(httpServer: Server) {
       // Send initial heartbeat
       ws.send(JSON.stringify({ type: 'ping' }));
 
-      // Set up heartbeat
       const heartbeat = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: 'ping' }));
@@ -118,12 +129,12 @@ function setupWebSocket(httpServer: Server) {
 
       ws.on('message', async (message) => {
         try {
-          const data = JSON.parse(message.toString());
+          const data = JSON.parse(message.toString()) as WebSocketMessage;
           if (data.type === 'pong') {
             await storage.updateUserOnlineStatus(userId, true);
           }
         } catch (error) {
-          console.error('WebSocket message error:', error);
+          console.error('WebSocket message parsing error:', error);
         }
       });
 
@@ -131,7 +142,6 @@ function setupWebSocket(httpServer: Server) {
         clearInterval(heartbeat);
         userSockets.delete(userId);
         await storage.updateUserOnlineStatus(userId, false);
-        console.log(`WebSocket disconnected for user ${userId}`);
       });
 
       ws.on('error', async (error) => {
@@ -140,6 +150,7 @@ function setupWebSocket(httpServer: Server) {
         userSockets.delete(userId);
         await storage.updateUserOnlineStatus(userId, false);
       });
+
     } catch (error) {
       console.error('Error in WebSocket connection handler:', error);
       ws.close(1011, 'Internal server error');
@@ -181,6 +192,7 @@ Relationships: {provided in subsequent sections}
 
 Respond naturally as your character would, maintaining conversation flow and context.`;
 
+// Sample characters for seeding
 const sampleCharacters = [
   {
     characterName: "Luna Starweaver",
@@ -250,14 +262,13 @@ async function seedSampleCharacters() {
   }
 }
 
-
 export function registerRoutes(app: Express): Server {
   setupAuth(app);
   seedSampleCharacters();
 
   app.use('/', sitemapRouter);
 
-  // Add new profile routes
+  // Profile routes
   app.patch("/api/profile", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -267,8 +278,6 @@ export function registerRoutes(app: Express): Server {
       const userId = (req.user as ExpressUser).id;
       const profileData = updateProfileSchema.parse(req.body);
       const updatedUser = await storage.updateUserProfile(userId, profileData);
-
-      // Remove password from response
       const { password, ...userWithoutPassword } = updatedUser;
       res.json(userWithoutPassword);
     } catch (error) {
@@ -302,7 +311,6 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "User not found" });
       }
 
-      // Remove sensitive information before sending
       const { password, email, ...publicProfile } = profile;
       res.json(publicProfile);
     } catch (error) {
@@ -311,6 +319,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Message routes
   app.get("/api/messages/:characterId", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -323,6 +332,70 @@ export function registerRoutes(app: Express): Server {
     res.json(messages);
   });
 
+  app.post("/api/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const { content, characterId } = sendMessageSchema.parse(req.body);
+      const character = await storage.getCharacter(characterId);
+      const userId = (req.user as ExpressUser).id;
+
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      const userMessage = await storage.createMessage({
+        role: "user",
+        content,
+        characterId,
+        userId,
+      });
+
+      // Broadcast the user message
+      broadcastMessage(userMessage, characterId, userId);
+
+      const allMessages = await storage.getMessages(characterId);
+      const completion = await openai.chat.completions.create({
+        model: "sophosympatheia/rogue-rose-103b-v0.2:free",
+        messages: [
+          {
+            role: "system",
+            content: character.systemPrompt
+          },
+          ...allMessages.map(m => ({
+            role: m.role as "user" | "assistant",
+            content: m.content.replace(/\*.*?\*/g, '').trim()
+          })).filter(m => m.content)
+        ],
+        temperature: 0.8,
+        max_tokens: 500,
+        frequency_penalty: 0.3,
+        presence_penalty: 0.3,
+      });
+
+      const aiMessage = await storage.createMessage({
+        role: "assistant",
+        content: completion.choices[0].message.content?.trim() || "I didn't quite catch that. Could you please rephrase?",
+        characterId,
+        userId: null,
+      });
+
+      // Broadcast the AI response
+      broadcastMessage(aiMessage, characterId);
+
+      res.json({ userMessage, aiMessage });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        res.status(400).json({ message: error.errors[0].message });
+      } else {
+        res.status(500).json({ message: "Failed to process message" });
+        console.error('Error processing message:', error);
+      }
+    }
+  });
+
+  // Character routes
   app.get("/api/characters", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -371,10 +444,8 @@ export function registerRoutes(app: Express): Server {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      console.log('Creating character with data:', req.body);
       const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
 
-      // Generate a SEO-friendly description from character attributes
       const description = [
         background,
         personality ? `With ${personality}` : '',
@@ -400,7 +471,6 @@ export function registerRoutes(app: Express): Server {
         extendedPrompt += `\n\nRelationships:\n${relationships}`;
       }
 
-      console.log('Creating character in database...');
       const character = await storage.createCharacter({
         characterName,
         userName,
@@ -409,10 +479,8 @@ export function registerRoutes(app: Express): Server {
         personality,
         goals,
         relationships,
-        description, // Add the generated description
+        description,
       });
-
-      console.log('Character created successfully:', character.id);
 
       await storage.clearMessages(character.id);
 
@@ -430,7 +498,6 @@ export function registerRoutes(app: Express): Server {
 
       res.json(character);
     } catch (error) {
-      console.error('Error creating character:', error);
       if (error instanceof ZodError) {
         return res.status(400).json({
           message: "Validation error",
@@ -439,99 +506,12 @@ export function registerRoutes(app: Express): Server {
             message: e.message
           }))
         });
-      } else {
-        console.error('Detailed error:', error);
-        return res.status(500).json({
-          message: "Failed to create character",
-          error: error instanceof Error ? error.message : 'Unknown error'
-        });
       }
-    }
-  });
-
-  app.get("/api/chat-sessions", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-    try {
-      const userId = (req.user as ExpressUser).id;
-      const sessions = await storage.getChatSessions(userId);
-      res.json(sessions);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch chat sessions" });
-      console.error('Error fetching chat sessions:', error);
-    }
-  });
-
-  app.post("/api/messages", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-    try {
-      const { content, characterId } = sendMessageSchema.parse(req.body);
-      const character = await storage.getCharacter(characterId);
-      const userId = (req.user as ExpressUser).id;
-
-      if (!character) {
-        return res.status(404).json({
-          message: "Character not found"
-        });
-      }
-
-      const sessions = await storage.getChatSessions(userId);
-      const existingSession = sessions.find(s => s.characterId === characterId);
-
-      if (!existingSession) {
-        await storage.createChatSession({
-          characterId,
-          userId,
-        });
-      }
-
-      const userMessage = await storage.createMessage({
-        role: "user",
-        content,
-        characterId,
-        userId, // Add userId for user messages
+      console.error('Error creating character:', error);
+      return res.status(500).json({
+        message: "Failed to create character",
+        error: error instanceof Error ? error.message : 'Unknown error'
       });
-
-      const messages = await storage.getMessages(characterId);
-
-      const completion = await openai.chat.completions.create({
-        model: "sophosympatheia/rogue-rose-103b-v0.2:free",
-        messages: [
-          {
-            role: "system",
-            content: character.systemPrompt
-          },
-          // Format messages to maintain clear conversation flow
-          ...messages.map(m => ({
-            role: m.role as "user" | "assistant",
-            content: m.content.replace(/\*.*?\*/g, '').trim() // Remove any *action* or *narrative* text
-          })).filter(m => m.content) // Remove any empty messages
-        ],
-        // Updated parameters for more complete responses
-        temperature: 0.8,
-        max_tokens: 500,
-        frequency_penalty: 0.3,
-        presence_penalty: 0.3,
-      });
-
-      const aiMessage = await storage.createMessage({
-        role: "assistant",
-        content: completion.choices[0].message.content?.replace(/\*.*?\*/g, '').trim() || "I didn't quite catch that. Could you please rephrase?",
-        characterId,
-        userId: null, // AI messages don't have a userId
-      });
-
-      res.json({ userMessage, aiMessage });
-    } catch (error) {
-      if (error instanceof ZodError) {
-        res.status(400).json({ message: error.errors[0].message });
-      } else {
-        res.status(500).json({ message: "Failed to process message" });
-        console.error('Error processing message:', error);
-      }
     }
   });
 
@@ -552,16 +532,13 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Character not found" });
       }
 
-      // Clear existing messages for this character
       await storage.clearMessages(characterId);
 
-      // Create a new chat session
       const session = await storage.createChatSession({
         characterId,
         userId,
       });
 
-      // Create initial greeting message
       let greetingContent = `*${character.characterName} appears before you*\n\n`;
       if (character.background) {
         greetingContent += `${character.background}\n\n`;
@@ -581,20 +558,15 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-
-  // Update chat users route to properly handle online status
+  // User status routes
   app.get("/api/chat-users", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      // Get users and sort by online status and last seen time
       const allUsers = await storage.getOnlineUsers();
-
-      // Update current user's online status
       const userId = (req.user as ExpressUser).id;
       await storage.updateUserOnlineStatus(userId, true);
-
       res.json(allUsers);
     } catch (error) {
       console.error('Error fetching chat users:', error);
@@ -602,7 +574,22 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Update user online status on login
+  // Chat sessions route
+  app.get("/api/chat-sessions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const userId = (req.user as ExpressUser).id;
+      const sessions = await storage.getChatSessions(userId);
+      res.json(sessions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch chat sessions" });
+      console.error('Error fetching chat sessions:', error);
+    }
+  });
+
+  // Auth routes
   app.post("/api/auth/login", passport.authenticate("local"), async (req, res) => {
     try {
       const userId = (req.user as ExpressUser).id;
@@ -615,7 +602,6 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Update user offline status on logout
   app.post("/api/auth/logout", async (req, res) => {
     try {
       if (req.user) {
@@ -631,17 +617,15 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Add user endpoint
   app.get("/api/user", (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
-    // Remove password from user object before sending
     const { password, ...userWithoutPassword } = req.user as ExpressUser;
     res.json(userWithoutPassword);
   });
 
   const httpServer = createServer(app);
-  const wss = setupWebSocket(httpServer);
+  setupWebSocket({ app, httpServer });
   return httpServer;
 }

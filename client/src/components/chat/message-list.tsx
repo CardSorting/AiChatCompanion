@@ -57,7 +57,7 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
     }
     groups[dateString].push(message);
     return groups;
-  }, {} as Record<string, Message[]>);
+  }, {} as Record<string, typeof messages>);
 
   return (
     <div className="space-y-6 pb-4">
@@ -91,9 +91,10 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
               <div
                 key={message.id}
                 className={cn(
-                  "group px-4 py-0.5 hover:bg-accent/5 relative",
+                  "group px-4 py-0.5 hover:bg-accent/5 relative transition-colors duration-200",
                   !showHeader && "mt-0.5",
                 )}
+                data-message-id={message.id}
               >
                 <div className="flex items-start gap-4 relative">
                   <div className={cn(
@@ -102,7 +103,7 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
                   )}>
                     <Avatar 
                       className={cn(
-                        "h-10 w-10 ring-1 ring-background",
+                        "h-10 w-10 ring-1 ring-background transition-transform duration-200",
                         isUser ? "" : "bg-primary/10"
                       )}
                       style={isUser ? { backgroundColor: avatarColor } : undefined}

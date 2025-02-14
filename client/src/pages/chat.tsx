@@ -1,17 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { ChatSidebar } from "@/components/chat/chat-sidebar";
 import { UserList } from "@/components/chat/user-list";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Message, Character } from "@shared/schema";
+import type { Character } from "@shared/schema";
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { PageSEO } from "@/components/seo/page-seo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
+import { useChatMessages } from "@/hooks/use-chat-messages";
 
 interface ChatProps {
   params: {
@@ -26,18 +27,7 @@ export default function Chat({ params }: ChatProps) {
   const characterId = parseInt(params.id);
   const { user, isLoading: authLoading } = useAuth();
 
-  const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
-    queryKey: ["/api/messages", characterId, user?.id],
-    queryFn: () => fetch(`/api/messages/${characterId}`).then(res => {
-      if (!res.ok) {
-        throw new Error('Unauthorized access to chat');
-      }
-      return res.json();
-    }),
-    enabled: !isNaN(characterId) && !!user,
-    retry: false,
-    gcTime: 0
-  });
+  const { messages, isLoading: messagesLoading } = useChatMessages(characterId);
 
   const { data: character, isLoading: characterLoading } = useQuery<Character>({
     queryKey: ["/api/characters", characterId, user?.id],
@@ -141,7 +131,7 @@ export default function Chat({ params }: ChatProps) {
             scrollHideDelay={100}
           >
             <MessageList 
-              messages={messages || []} 
+              messages={messages} 
               isLoading={messagesLoading}
               characterName={character.characterName}
             />
