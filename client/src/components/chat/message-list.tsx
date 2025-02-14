@@ -76,8 +76,10 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
             const isSameSender = prevMessage && prevMessage.role === message.role;
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
             const showHeader = !isSameSender || index === 0;
-            const avatarColor = isUser ? user?.avatarColor || '#6366f1' : undefined;
-            const displayName = isUser ? (user?.displayName || user?.username) : (characterName || 'Assistant');
+            const avatarColor = isUser && message.sender?.avatarColor || '#6366f1';
+            const displayName = isUser ? 
+              (message.sender?.displayName || message.sender?.username || "User") : 
+              (characterName || 'Assistant');
 
             return (
               <div
