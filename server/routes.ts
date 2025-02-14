@@ -7,8 +7,8 @@ import { ZodError } from "zod";
 import fs from 'fs';
 import path from 'path';
 import { setupAuth } from "./auth";
-import type {User} from "./auth"; //Import User type
-
+import type {User} from "./auth";
+import sitemapRouter from './routes/sitemap';
 
 if (!process.env.OPENROUTER_API_KEY) {
   throw new Error("OPENROUTER_API_KEY environment variable is required");
@@ -100,6 +100,8 @@ async function seedSampleCharacters() {
 export function registerRoutes(app: Express): Server {
   setupAuth(app);
   seedSampleCharacters();
+
+  app.use('/', sitemapRouter);
 
   app.get("/api/messages/:characterId", async (req, res) => {
     if (!req.isAuthenticated()) {
