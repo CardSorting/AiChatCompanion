@@ -60,13 +60,15 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
   }, {} as Record<string, Message[]>);
 
   return (
-    <div className="space-y-8 pb-4">
+    <div className="space-y-6 pb-4">
       {Object.entries(groupedMessages).map(([date, dateMessages]) => (
-        <div key={date} className="space-y-6">
+        <div key={date} className="space-y-2">
           <div className="sticky top-2 z-10 flex justify-center">
-            <span className="px-3 py-1 text-xs bg-muted rounded-full text-muted-foreground">
-              {date}
-            </span>
+            <div className="px-2 py-1 rounded bg-accent/80 backdrop-blur-sm">
+              <span className="text-xs font-medium text-accent-foreground">
+                {date}
+              </span>
+            </div>
           </div>
 
           {dateMessages.map((message, index) => {
@@ -75,9 +77,8 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
             const nextMessage = dateMessages[index + 1];
             const isSameSender = prevMessage && prevMessage.role === message.role;
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
-            const showHeader = !isSameSender || index === 0;
+            const showHeader = !isSameSender;
 
-            // Get sender information
             const avatarColor = isUser ? 
               (message.sender?.avatarColor || '#6366f1') : 
               undefined;
@@ -90,54 +91,55 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
               <div
                 key={message.id}
                 className={cn(
-                  "hover:bg-muted/40 transition-colors",
-                  "px-4 py-2",
-                  !showHeader && "pt-0.5",
-                  isLastInGroup && "pb-4"
+                  "group px-4 py-0.5 hover:bg-accent/5 relative",
+                  !showHeader && "mt-0.5",
                 )}
               >
-                {showHeader && (
-                  <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-start gap-4 relative">
+                  <div className={cn(
+                    "w-10 flex-shrink-0",
+                    !showHeader && "invisible"
+                  )}>
                     <Avatar 
                       className={cn(
-                        "h-6 w-6 shrink-0 select-none", 
-                        isUser ? "" : "bg-muted"
+                        "h-10 w-10 ring-1 ring-background",
+                        isUser ? "" : "bg-primary/10"
                       )}
                       style={isUser ? { backgroundColor: avatarColor } : undefined}
                     >
                       <AvatarFallback>
                         {isUser ? (
-                          <User className="h-4 w-4" />
+                          <User className="h-5 w-5" />
                         ) : (
-                          <Bot className="h-4 w-4" />
+                          <Bot className="h-5 w-5 text-primary" />
                         )}
                       </AvatarFallback>
                     </Avatar>
-                    <span className={cn(
-                      "text-sm font-semibold",
-                      isUser ? "text-primary" : "text-foreground"
-                    )}>
-                      {displayName}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {format(new Date(message.timestamp), "h:mm a")}
-                    </span>
                   </div>
-                )}
-                <div 
-                  className={cn(
-                    "pl-8",
-                    showHeader ? "mt-1" : "mt-0.5"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "text-sm break-words",
-                      "rounded-md",
-                      showHeader ? "" : "animate-in fade-in slide-in-from-bottom-1"
+
+                  <div className="flex-1 min-w-0">
+                    {showHeader && (
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className={cn(
+                          "text-sm font-medium",
+                          isUser ? "text-primary" : ""
+                        )}>
+                          {displayName}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(message.timestamp), "h:mm a")}
+                        </span>
+                      </div>
                     )}
-                  >
-                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    <div 
+                      className={cn(
+                        "text-sm text-foreground/90 break-words leading-relaxed",
+                        !showHeader && "hover:before:content-[attr(data-time)] hover:before:absolute hover:before:left-14 hover:before:top-0 hover:before:text-xs hover:before:text-muted-foreground hover:before:opacity-0 group-hover:before:opacity-100 hover:before:transition-opacity"
+                      )}
+                      data-time={format(new Date(message.timestamp), "h:mm a")}
+                    >
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    </div>
                   </div>
                 </div>
               </div>

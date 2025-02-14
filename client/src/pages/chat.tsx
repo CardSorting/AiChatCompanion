@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { ChatSidebar } from "@/components/chat/chat-sidebar";
-import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Message, Character } from "@shared/schema";
@@ -10,7 +9,6 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { PageSEO } from "@/components/seo/page-seo";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -91,46 +89,27 @@ export default function Chat({ params }: ChatProps) {
     }
   }, [messages?.length]);
 
-  // Wait for auth state to be loaded before redirecting
   useEffect(() => {
     if (!authLoading && !user) {
       setLocation("/auth");
     }
   }, [authLoading, user, setLocation]);
 
-  // Show loading state while checking auth
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="flex h-screen flex-col md:flex-row">
-          <ChatSidebar currentCharacterId={characterId} />
-          <div className="flex-1 p-4">
-            <Card className="w-full h-full flex items-center justify-center">
-              <div className="text-center text-muted-foreground">Loading...</div>
-            </Card>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
+  if (authLoading || !user) {
     return null;
   }
 
-  if (characterLoading || messagesLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="flex h-screen flex-col md:flex-row">
-          <ChatSidebar currentCharacterId={characterId} />
-          <div className="flex-1 p-4">
-            <Card className="w-full h-full flex items-center justify-center">
-              <div className="text-center text-muted-foreground">Loading...</div>
-            </Card>
-          </div>
-        </div>
+  const LoadingState = () => (
+    <div className="flex h-screen">
+      <ChatSidebar currentCharacterId={characterId} />
+      <div className="flex-1 flex items-center justify-center bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="text-muted-foreground animate-pulse">Loading...</div>
       </div>
-    );
+    </div>
+  );
+
+  if (characterLoading || messagesLoading) {
+    return <LoadingState />;
   }
 
   if (!character) {
@@ -146,44 +125,33 @@ export default function Chat({ params }: ChatProps) {
         type="article"
         canonicalPath={`/chat/${characterId}`}
       />
-      <div className="min-h-screen bg-background">
-        <div className="flex h-[100dvh] flex-col md:flex-row">
-          <ChatSidebar currentCharacterId={characterId} />
-          <main className="flex-1 flex flex-col">
-            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-              <div className="flex-1">
-                <h2 className="text-lg font-semibold leading-none">{character.characterName}</h2>
-                <p className="text-sm text-muted-foreground mt-1">Chat session with {character.userName}</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setLocation("/characters")}
-                className="shrink-0"
-              >
-                Change Character
-              </Button>
+      <div className="h-screen flex">
+        <ChatSidebar currentCharacterId={characterId} />
+        <main className="flex-1 flex flex-col min-w-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <header className="h-14 px-4 border-b flex items-center gap-3 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-lg font-semibold truncate">{character.characterName}</h1>
+              <p className="text-sm text-muted-foreground truncate">{character.description || 'AI Character'}</p>
             </div>
-            <div className="flex-1 flex flex-col relative">
-              <ScrollArea 
-                className="flex-1 p-4" 
-                ref={chatContainerRef}
-                scrollHideDelay={100}
-              >
-                <MessageList 
-                  messages={messages || []} 
-                  isLoading={messagesLoading}
-                />
-              </ScrollArea>
-              <div className="sticky bottom-0 p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                <MessageInput 
-                  onSend={handleSend}
-                  isLoading={messageMutation.isPending}
-                />
-              </div>
-            </div>
-          </main>
-        </div>
+          </header>
+          <ScrollArea 
+            className="flex-1 px-2" 
+            ref={chatContainerRef}
+            scrollHideDelay={100}
+          >
+            <MessageList 
+              messages={messages || []} 
+              isLoading={messagesLoading}
+              characterName={character.characterName}
+            />
+          </ScrollArea>
+          <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <MessageInput 
+              onSend={handleSend}
+              isLoading={messageMutation.isPending}
+            />
+          </div>
+        </main>
       </div>
     </>
   );

@@ -12,7 +12,8 @@ import {
   Clock,
   Menu,
   User as UserIcon,
-  PlusCircle
+  PlusCircle,
+  Hash
 } from "lucide-react";
 import {
   Sheet,
@@ -49,10 +50,8 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
       return res.json();
     },
     onSuccess: (_, characterId) => {
-      // Invalidate queries to refresh the data
       queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat-sessions", user?.id] });
-      // Instead of reloading, just invalidate the queries which will trigger a refetch
       queryClient.refetchQueries({ queryKey: ["/api/messages", characterId] });
     },
     onError: () => {
@@ -77,48 +76,67 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
   };
 
   const SidebarContent = () => (
-    <div className="space-y-2">
+    <div className="space-y-0.5">
       <Button
-        variant="outline"
-        className="w-full justify-start gap-2"
+        variant="ghost"
+        className="w-full justify-start gap-2 h-10 rounded-sm px-2 hover:bg-accent"
         onClick={handleNewChat}
       >
         {currentCharacterId ? (
           <>
             <PlusCircle className="h-4 w-4" />
-            New Chat with Current Character
+            <span className="truncate">New Chat</span>
           </>
         ) : (
           <>
-            <UserIcon className="h-4 w-4" />
-            Choose Character
+            <Hash className="h-4 w-4" />
+            <span className="truncate">Choose Character</span>
           </>
         )}
       </Button>
 
-      {Array.isArray(sessions) && sessions.map((session) => (
-        <Button
-          key={session.id}
-          variant={currentCharacterId === session.characterId ? "secondary" : "ghost"}
-          className="w-full justify-start p-2 h-auto"
-          onClick={() => setLocation(`/chat/${session.characterId}`)}
-        >
-          <div className="flex flex-col items-start gap-1 text-left">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              <span className="font-medium truncate">
-                {session.character.characterName}
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
-              <span>
-                {format(new Date(session.lastMessageTimestamp), "MMM d, h:mm a")}
-              </span>
-            </div>
+      <div className="mt-4">
+        {Array.isArray(sessions) && sessions.length > 0 && (
+          <div className="px-2 mb-2">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Active Chats
+            </p>
           </div>
-        </Button>
-      ))}
+        )}
+
+        <div className="space-y-0.5">
+          {Array.isArray(sessions) && sessions.map((session) => (
+            <Button
+              key={session.id}
+              variant={currentCharacterId === session.characterId ? "secondary" : "ghost"}
+              className="w-full justify-start px-2 py-1.5 h-auto rounded-sm group relative"
+              onClick={() => setLocation(`/chat/${session.characterId}`)}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="relative flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <MessageSquare className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background bg-green-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium truncate">
+                      {session.character.characterName}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    <span className="truncate">
+                      {format(new Date(session.lastMessageTimestamp), "h:mm a")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 
@@ -130,7 +148,7 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
             <Menu className="h-5 w-5" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="p-0">
+        <SheetContent side="left" className="p-0 w-80">
           <SheetTitle className="px-4 py-3 text-lg font-semibold border-b">
             Chat History
           </SheetTitle>
@@ -142,16 +160,16 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
 
       <div
         className={cn(
-          "hidden md:block h-[calc(100vh-2rem)] bg-background border-r transition-all duration-300",
-          isCollapsed ? "w-12" : "w-64"
+          "hidden md:block h-screen bg-muted/50 border-r transition-all duration-300",
+          isCollapsed ? "w-12" : "w-80"
         )}
       >
-        <div className="flex items-center justify-between p-2 border-b">
-          {!isCollapsed && <span className="text-sm font-semibold">Chat History</span>}
+        <div className="flex items-center justify-between p-2 h-14 border-b">
+          {!isCollapsed && <span className="text-sm font-semibold px-2">Chat History</span>}
           <Button
             variant="ghost"
             size="icon"
-            className={cn("h-8 w-8", isCollapsed && "mx-auto")}
+            className={cn("h-8 w-8 rounded-sm", isCollapsed && "mx-auto")}
             onClick={toggleSidebar}
           >
             {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -159,7 +177,7 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
         </div>
 
         {!isCollapsed && (
-          <ScrollArea className="h-[calc(100%-3rem)] p-2">
+          <ScrollArea className="h-[calc(100%-3.5rem)] px-2">
             <SidebarContent />
           </ScrollArea>
         )}
