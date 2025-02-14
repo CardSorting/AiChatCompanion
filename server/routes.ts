@@ -338,6 +338,7 @@ export function registerRoutes(app: Express): Server {
         role: "user",
         content,
         characterId,
+        userId, // Add userId for user messages
       });
 
       const messages = await storage.getMessages(characterId);
@@ -360,6 +361,7 @@ export function registerRoutes(app: Express): Server {
         role: "assistant",
         content: completion.choices[0].message.content || "No response",
         characterId,
+        userId: null, // AI messages don't have a userId
       });
 
       res.json({ userMessage, aiMessage });

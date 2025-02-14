@@ -8,6 +8,7 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
   characterId: integer("character_id").notNull(),
+  userId: integer("user_id"), // Add userId field
 });
 
 export const characters = pgTable("characters", {
@@ -46,6 +47,7 @@ export const insertMessageSchema = createInsertSchema(messages).pick({
   role: true,
   content: true,
   characterId: true,
+  userId: true,
 });
 
 export const insertCharacterSchema = createInsertSchema(characters).pick({

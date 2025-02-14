@@ -8,7 +8,7 @@ const PostgresSessionStore = connectPg(session);
 
 export interface IStorage {
   // Existing message operations
-  getMessages(characterId: number): Promise<Message[]>;
+  getMessages(characterId: number): Promise<(Message & { sender?: User })[]>;
   createMessage(message: InsertMessage): Promise<Message>;
   clearMessages(characterId: number): Promise<void>;
 
@@ -49,11 +49,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Existing message methods
-  async getMessages(characterId: number): Promise<Message[]> {
+  async getMessages(characterId: number): Promise<(Message & { sender?: User })[]> {
     return await db
-      .select()
+      .select({
+        id: messages.id,
+        role: messages.role,
+        content: messages.content,
+        timestamp: messages.timestamp,
+        characterId: messages.characterId,
+        userId: messages.userId,
+        sender: users
+      })
       .from(messages)
       .where(eq(messages.characterId, characterId))
+      .leftJoin(users, eq(messages.userId, users.id))
       .orderBy(asc(messages.timestamp));
   }
 

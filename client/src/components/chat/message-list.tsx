@@ -7,7 +7,7 @@ import { format, isToday, isYesterday } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 
 interface MessageListProps {
-  messages: Message[];
+  messages: (Message & { sender?: { username: string; displayName?: string | null; avatarColor?: string | null } })[];
   isLoading: boolean;
   characterName?: string;
 }
@@ -76,9 +76,14 @@ export function MessageList({ messages, isLoading, characterName }: MessageListP
             const isSameSender = prevMessage && prevMessage.role === message.role;
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
             const showHeader = !isSameSender || index === 0;
-            const avatarColor = isUser && message.sender?.avatarColor || '#6366f1';
+
+            // Get sender information
+            const avatarColor = isUser ? 
+              (message.sender?.avatarColor || '#6366f1') : 
+              undefined;
+
             const displayName = isUser ? 
-              (message.sender?.displayName || message.sender?.username || "User") : 
+              (message.sender?.displayName || message.sender?.username || "Anonymous User") : 
               (characterName || 'Assistant');
 
             return (
