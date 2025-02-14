@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Send, Loader2 } from "lucide-react";
@@ -12,7 +12,8 @@ interface MessageInputProps {
 export function MessageInput({ onSend, isLoading }: MessageInputProps) {
   const [content, setContent] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  let typingTimeout: NodeJS.Timeout;
+  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,6 +21,11 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
       onSend(content);
       setContent("");
       setIsTyping(false);
+
+      // Reset textarea height
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
     }
   };
 
@@ -35,19 +41,19 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
     setIsTyping(true);
 
     // Clear existing timeout
-    if (typingTimeout) {
-      clearTimeout(typingTimeout);
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
     }
 
     // Set new timeout
-    typingTimeout = setTimeout(() => {
+    typingTimeoutRef.current = setTimeout(() => {
       setIsTyping(false);
     }, 1000);
   };
 
   // Auto-resize textarea
   useEffect(() => {
-    const textarea = document.querySelector('textarea');
+    const textarea = textareaRef.current;
     if (textarea) {
       textarea.style.height = 'auto';
       const newHeight = Math.min(textarea.scrollHeight, 200);
@@ -56,22 +62,23 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
 
     // Cleanup timeout
     return () => {
-      if (typingTimeout) {
-        clearTimeout(typingTimeout);
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
       }
     };
   }, [content]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 max-w-screen-lg mx-auto">
       {isTyping && (
-        <div className="text-xs text-muted-foreground animate-fade-in">
+        <div className="text-xs text-muted-foreground animate-fade-in px-2">
           Typing...
         </div>
       )}
-      <form onSubmit={handleSubmit} className="flex gap-2 items-end">
+      <form onSubmit={handleSubmit} className="flex gap-2 items-end px-2">
         <div className="flex-1 relative">
           <Textarea
+            ref={textareaRef}
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
@@ -79,7 +86,8 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
             className={cn(
               "min-h-[44px] max-h-[200px] resize-none transition-all duration-200",
               "focus-visible:ring-1 focus-visible:ring-primary",
-              "pr-12" // Make room for character count
+              "pr-12", // Make room for character count
+              "text-base md:text-sm" // Larger text on mobile
             )}
             disabled={isLoading}
           />

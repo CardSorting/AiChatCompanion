@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bot, User } from "lucide-react";
-import { format, isToday, isYesterday, isSameDay } from "date-fns";
+import { format, isToday, isYesterday } from "date-fns";
 
 interface MessageListProps {
   messages: Message[];
@@ -18,7 +18,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
           <div key={i} className="flex items-start gap-3 animate-pulse">
             <Skeleton className="h-8 w-8 rounded-full" />
             <div className="space-y-2 flex-1">
-              <Skeleton className="h-16 w-[60%]" />
+              <Skeleton className="h-16 w-[60%] md:w-[40%]" />
               <Skeleton className="h-4 w-20" />
             </div>
           </div>
@@ -27,7 +27,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
     );
   }
 
-  if (messages.length === 0) {
+  if (!messages?.length) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
         <p>No messages yet. Start a conversation!</p>
@@ -78,7 +78,8 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                 className={cn(
                   "group flex gap-3 transition-all duration-300",
                   "animate-in slide-in-from-bottom-2",
-                  isUser ? "flex-row-reverse" : "flex-row"
+                  isUser ? "flex-row-reverse" : "flex-row",
+                  "px-2 md:px-0"
                 )}
               >
                 {(!isSameSender || isLastInGroup) && (
@@ -106,7 +107,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                 >
                   <div
                     className={cn(
-                      "rounded-lg px-4 py-2 text-sm max-w-[80%] break-words",
+                      "rounded-lg px-4 py-2 text-sm max-w-[85%] md:max-w-[75%] break-words",
                       "transition-all duration-200",
                       isUser
                         ? "bg-primary text-primary-foreground"

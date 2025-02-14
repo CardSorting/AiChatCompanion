@@ -36,14 +36,8 @@ export default function Chat({ params }: ChatProps) {
       return res.json();
     }),
     enabled: !isNaN(characterId) && !!user,
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Access Denied",
-        description: "You don't have permission to view this chat.",
-      });
-      setLocation("/characters");
-    }
+    retry: false,
+    gcTime: 0
   });
 
   const { data: character, isLoading: characterLoading } = useQuery<Character>({
@@ -55,7 +49,8 @@ export default function Chat({ params }: ChatProps) {
       return res.json();
     }),
     enabled: !isNaN(characterId) && !!user,
-    onError: () => setLocation("/characters"),
+    retry: false,
+    gcTime: 0
   });
 
   const messageMutation = useMutation({
@@ -95,7 +90,7 @@ export default function Chat({ params }: ChatProps) {
         behavior: 'smooth'
       });
     }
-  }, [messages]);
+  }, [messages?.length]);
 
   // Redirect if not authenticated
   if (!user) {
@@ -132,9 +127,9 @@ export default function Chat({ params }: ChatProps) {
         canonicalPath={`/chat/${characterId}`}
       />
       <div className="min-h-screen bg-background">
-        <div className="flex h-[100dvh] overflow-hidden">
+        <div className="flex h-[100dvh] flex-col md:flex-row overflow-hidden">
           <ChatSidebar currentCharacterId={characterId} />
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col overflow-hidden">
             <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-20">
               <div className="flex-1">
                 <h2 className="text-lg font-semibold leading-none">{character.characterName}</h2>
@@ -150,23 +145,21 @@ export default function Chat({ params }: ChatProps) {
               </Button>
             </div>
             <div className="flex-1 overflow-hidden relative">
-              <div className="absolute inset-0 flex flex-col">
-                <ScrollArea 
-                  className="flex-1 p-4" 
-                  ref={chatContainerRef}
-                  scrollHideDelay={100}
-                >
-                  <MessageList 
-                    messages={messages || []} 
-                    isLoading={messagesLoading}
-                  />
-                </ScrollArea>
-                <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                  <MessageInput 
-                    onSend={handleSend}
-                    isLoading={messageMutation.isPending}
-                  />
-                </div>
+              <ScrollArea 
+                className="h-full p-4" 
+                ref={chatContainerRef}
+                scrollHideDelay={100}
+              >
+                <MessageList 
+                  messages={messages || []} 
+                  isLoading={messagesLoading}
+                />
+              </ScrollArea>
+              <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                <MessageInput 
+                  onSend={handleSend}
+                  isLoading={messageMutation.isPending}
+                />
               </div>
             </div>
           </div>
