@@ -71,59 +71,60 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             const nextMessage = dateMessages[index + 1];
             const isSameSender = prevMessage && prevMessage.role === message.role;
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
+            const showHeader = !isSameSender || index === 0;
 
             return (
               <div
                 key={message.id}
                 className={cn(
-                  "group flex gap-3 transition-all duration-300",
-                  "animate-in slide-in-from-bottom-2",
-                  isUser ? "flex-row-reverse" : "flex-row",
-                  "px-2 md:px-0"
+                  "hover:bg-muted/40 transition-colors",
+                  "px-4 py-2",
+                  !showHeader && "pt-0.5",
+                  isLastInGroup && "pb-4"
                 )}
               >
-                {(!isSameSender || isLastInGroup) && (
-                  <Avatar 
-                    className={cn(
-                      "h-8 w-8 shrink-0 select-none", 
-                      isUser ? "bg-primary" : "bg-muted"
-                    )}
-                  >
-                    <AvatarFallback>
-                      {isUser ? (
-                        <User className="h-4 w-4" />
-                      ) : (
-                        <Bot className="h-4 w-4" />
+                {showHeader && (
+                  <div className="flex items-center gap-2 mb-1">
+                    <Avatar 
+                      className={cn(
+                        "h-6 w-6 shrink-0 select-none", 
+                        isUser ? "bg-primary" : "bg-muted"
                       )}
-                    </AvatarFallback>
-                  </Avatar>
+                    >
+                      <AvatarFallback>
+                        {isUser ? (
+                          <User className="h-4 w-4" />
+                        ) : (
+                          <Bot className="h-4 w-4" />
+                        )}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className={cn(
+                      "text-sm font-semibold",
+                      isUser ? "text-primary" : "text-foreground"
+                    )}>
+                      {isUser ? "You" : "Assistant"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {format(new Date(message.timestamp), "h:mm a")}
+                    </span>
+                  </div>
                 )}
                 <div 
                   className={cn(
-                    "flex flex-col gap-1 min-w-0",
-                    isUser && "items-end",
-                    isSameSender && !isLastInGroup && "ml-11"
+                    "pl-8",
+                    showHeader ? "mt-1" : "mt-0.5"
                   )}
                 >
                   <div
                     className={cn(
-                      "rounded-lg px-4 py-2 text-sm max-w-[85%] md:max-w-[75%] break-words",
-                      "transition-all duration-200",
-                      isUser
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
+                      "text-sm break-words",
+                      "rounded-md",
+                      showHeader ? "" : "animate-in fade-in slide-in-from-bottom-1"
                     )}
                   >
                     <p className="whitespace-pre-wrap">{message.content}</p>
                   </div>
-                  <span 
-                    className={cn(
-                      "text-xs text-muted-foreground px-1",
-                      "opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                    )}
-                  >
-                    {format(new Date(message.timestamp), "h:mm a")}
-                  </span>
                 </div>
               </div>
             );
