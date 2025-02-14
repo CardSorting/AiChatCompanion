@@ -86,9 +86,14 @@ export default function Chat({ params }: ChatProps) {
     messageMutation.mutate(content);
   };
 
+  // Add smooth scroll for new messages
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    if (chatContainerRef.current && messages?.length) {
+      const scrollContainer = chatContainerRef.current;
+      scrollContainer.scrollTo({
+        top: scrollContainer.scrollHeight,
+        behavior: 'smooth'
+      });
     }
   }, [messages]);
 
@@ -130,7 +135,7 @@ export default function Chat({ params }: ChatProps) {
         <div className="flex h-[100dvh] overflow-hidden">
           <ChatSidebar currentCharacterId={characterId} />
           <div className="flex-1 flex flex-col">
-            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-20">
               <div className="flex-1">
                 <h2 className="text-lg font-semibold leading-none">{character.characterName}</h2>
                 <p className="text-sm text-muted-foreground mt-1">Chat session with {character.userName}</p>
@@ -146,7 +151,11 @@ export default function Chat({ params }: ChatProps) {
             </div>
             <div className="flex-1 overflow-hidden relative">
               <div className="absolute inset-0 flex flex-col">
-                <ScrollArea className="flex-1 p-4" ref={chatContainerRef}>
+                <ScrollArea 
+                  className="flex-1 p-4" 
+                  ref={chatContainerRef}
+                  scrollHideDelay={100}
+                >
                   <MessageList 
                     messages={messages || []} 
                     isLoading={messagesLoading}
