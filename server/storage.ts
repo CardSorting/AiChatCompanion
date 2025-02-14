@@ -40,26 +40,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMessages(characterId: number): Promise<(Message & { sender?: User })[]> {
-    const messages = await db
+    const messageResults = await db
       .select({
-        message: {
-          id: messages.id,
-          role: messages.role,
-          content: messages.content,
-          timestamp: messages.timestamp,
-          characterId: messages.characterId,
-          userId: messages.userId,
-        },
-        sender: users,
+        id: messages.id,
+        role: messages.role,
+        content: messages.content,
+        timestamp: messages.timestamp,
+        characterId: messages.characterId,
+        userId: messages.userId,
+        sender: users
       })
       .from(messages)
       .where(eq(messages.characterId, characterId))
       .leftJoin(users, eq(messages.userId, users.id))
       .orderBy(asc(messages.timestamp));
 
-    return messages.map(({ message, sender }) => ({
-      ...message,
-      sender: sender || undefined,
+    return messageResults.map(result => ({
+      id: result.id,
+      role: result.role,
+      content: result.content,
+      timestamp: result.timestamp,
+      characterId: result.characterId,
+      userId: result.userId,
+      sender: result.sender || undefined
     }));
   }
 
