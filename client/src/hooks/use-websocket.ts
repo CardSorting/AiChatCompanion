@@ -16,26 +16,38 @@ export function useWebSocket() {
     const MAX_RECONNECT_ATTEMPTS = 5;
 
     const connect = () => {
-      const origin = window.location.origin;
-      if (!origin) {
-        console.error('Failed to get origin from window.location');
-        return;
-      }
-
-      const wsProtocol = origin.startsWith('https') ? 'wss:' : 'ws:';
-      const wsOrigin = origin.replace(/^http(s)?:/, wsProtocol);
-      const wsUrl = `${wsOrigin}/ws`;
-
-      console.log('Attempting WebSocket connection to:', wsUrl);
-
       try {
-        const ws = new WebSocket(wsUrl);
+        const origin = window.location.origin;
+        if (!origin) {
+          console.error('Failed to get origin from window.location');
+          return;
+        }
+
+        // Construct WebSocket URL based on environment
+        let wsUrl: string;
+        if (origin.includes('.replit.dev')) {
+          // For Replit environment
+          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
+        } else if (origin.startsWith('http://localhost')) {
+          // For local development
+          const port = window.location.port || '5000';
+          wsUrl = `ws://localhost:${port}/ws`;
+        } else {
+          // For other environments (e.g., production)
+          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
+        }
+
+        console.log('Attempting WebSocket connection to:', wsUrl);
+
+        // Create WebSocket with credentials
+        const ws = new WebSocket(wsUrl, undefined, {withCredentials: true}); // Added withCredentials
         wsRef.current = ws;
 
         ws.onopen = () => {
           console.log('WebSocket connected successfully');
           reconnectAttempts = 0;
 
+          // Set up heartbeat interval
           heartbeatInterval = setInterval(() => {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: 'pong' }));
@@ -67,17 +79,22 @@ export function useWebSocket() {
 
         ws.onclose = () => {
           console.log('WebSocket connection closed');
-          wsRef.current = null;
 
           if (heartbeatInterval) {
             clearInterval(heartbeatInterval);
             heartbeatInterval = null;
           }
 
+          wsRef.current = null;
+
           if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
             const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
             reconnectAttempts++;
             console.log(`Attempting to reconnect in ${delay}ms (attempt ${reconnectAttempts})`);
+
+            if (reconnectTimeout) {
+              clearTimeout(reconnectTimeout);
+            }
             reconnectTimeout = setTimeout(connect, delay);
           } else {
             console.log('Max reconnection attempts reached');
