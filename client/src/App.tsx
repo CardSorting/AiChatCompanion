@@ -41,9 +41,6 @@ function App() {
           <main id="main-content" className="flex-1" role="main">
             <Router />
           </main>
-          <footer className="py-4 text-center text-sm text-gray-600">
-            <p>&copy; {new Date().getFullYear()} AI Character Chat. All rights reserved.</p>
-          </footer>
         </div>
         <Toaster />
       </AuthProvider>
