@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/hooks/use-auth";
 import {
   ChevronLeft,
   ChevronRight,
@@ -28,9 +29,11 @@ interface ChatSidebarProps {
 export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [_, setLocation] = useLocation();
+  const { user } = useAuth();
 
   const { data: sessions } = useQuery<(ChatSession & { character: Character })[]>({
-    queryKey: ["/api/chat-sessions"],
+    queryKey: ["/api/chat-sessions", user?.id],
+    enabled: !!user, // Only fetch if user is authenticated
   });
 
   const toggleSidebar = () => {
