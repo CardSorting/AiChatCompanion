@@ -3,7 +3,8 @@ import { SitemapGenerator } from '../utils/sitemap-generator';
 import { storage } from '../storage';
 
 const router = Router();
-const sitemapGenerator = new SitemapGenerator(process.env.VITE_SITE_URL || 'http://localhost:5000');
+const siteUrl = process.env.VITE_SITE_URL || 'https://aicharacterchat.com';
+const sitemapGenerator = new SitemapGenerator(siteUrl);
 
 // Cache the sitemap for 1 hour
 let sitemapCache: { data: Buffer; timestamp: number } | null = null;
@@ -15,6 +16,7 @@ router.get('/sitemap.xml', async (req, res) => {
     if (sitemapCache && Date.now() - sitemapCache.timestamp < CACHE_DURATION) {
       res.header('Content-Type', 'application/xml');
       res.header('Content-Encoding', 'gzip');
+      res.header('Cache-Control', 'public, max-age=3600');
       return res.send(sitemapCache.data);
     }
 
@@ -33,6 +35,7 @@ router.get('/sitemap.xml', async (req, res) => {
 
     res.header('Content-Type', 'application/xml');
     res.header('Content-Encoding', 'gzip');
+    res.header('Cache-Control', 'public, max-age=3600');
     res.send(sitemap);
   } catch (error) {
     console.error('Error generating sitemap:', error);
