@@ -510,11 +510,11 @@ export function registerRoutes(app: Express): Server {
             content: m.content.replace(/\*.*?\*/g, '').trim() // Remove any *action* or *narrative* text
           })).filter(m => m.content) // Remove any empty messages
         ],
-        // Add parameters to encourage focused responses
-        temperature: 0.7,
-        max_tokens: 150,
-        frequency_penalty: 0.5,
-        presence_penalty: 0.5,
+        // Updated parameters for more complete responses
+        temperature: 0.8,
+        max_tokens: 500,
+        frequency_penalty: 0.3,
+        presence_penalty: 0.3,
       });
 
       const aiMessage = await storage.createMessage({
