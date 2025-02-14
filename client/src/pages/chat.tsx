@@ -12,6 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 import { PageSEO } from "@/components/seo/page-seo";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/hooks/use-auth";
 
 interface ChatProps {
   params: {
@@ -24,17 +25,37 @@ export default function Chat({ params }: ChatProps) {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [_, setLocation] = useLocation();
   const characterId = parseInt(params.id);
+  const { user } = useAuth();
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
-    queryKey: ["/api/messages", characterId],
-    queryFn: () => fetch(`/api/messages/${characterId}`).then(res => res.json()),
-    enabled: !isNaN(characterId),
+    queryKey: ["/api/messages", characterId, user?.id],
+    queryFn: () => fetch(`/api/messages/${characterId}`).then(res => {
+      if (!res.ok) {
+        throw new Error('Unauthorized access to chat');
+      }
+      return res.json();
+    }),
+    enabled: !isNaN(characterId) && !!user,
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Access Denied",
+        description: "You don't have permission to view this chat.",
+      });
+      setLocation("/characters");
+    }
   });
 
   const { data: character, isLoading: characterLoading } = useQuery<Character>({
-    queryKey: ["/api/characters", characterId],
-    queryFn: () => fetch(`/api/characters/${characterId}`).then(res => res.json()),
-    enabled: !isNaN(characterId),
+    queryKey: ["/api/characters", characterId, user?.id],
+    queryFn: () => fetch(`/api/characters/${characterId}`).then(res => {
+      if (!res.ok) {
+        throw new Error('Character not found or access denied');
+      }
+      return res.json();
+    }),
+    enabled: !isNaN(characterId) && !!user,
+    onError: () => setLocation("/characters"),
   });
 
   const messageMutation = useMutation({
@@ -43,11 +64,14 @@ export default function Chat({ params }: ChatProps) {
         content,
         characterId 
       });
+      if (!res.ok) {
+        throw new Error('Failed to send message');
+      }
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/chat-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId, user?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/chat-sessions", user?.id] });
     },
     onError: () => {
       toast({
@@ -67,6 +91,12 @@ export default function Chat({ params }: ChatProps) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
     }
   }, [messages]);
+
+  // Redirect if not authenticated
+  if (!user) {
+    setLocation("/auth");
+    return null;
+  }
 
   if (characterLoading || messagesLoading) {
     return (
