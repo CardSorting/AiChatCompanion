@@ -23,6 +23,18 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
       "@type": "Organization",
       "name": "AI Character Chat",
       "url": import.meta.env.VITE_SITE_URL
+    },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": `${import.meta.env.VITE_SITE_URL}/chat/${chatId}`
+    },
+    "potentialAction": {
+      "@type": "CommunicateAction",
+      "name": `Chat with ${character.name}`,
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": `${import.meta.env.VITE_SITE_URL}/chat/${chatId}`
+      }
     }
   };
 
@@ -36,7 +48,7 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
   return (
     <PageSEO
       title={`Chat with ${character.name} - AI Character Chat`}
-      description={`Have an interactive conversation with ${character.name}. Experience unique AI-powered character interactions.`}
+      description={`Have an interactive conversation with ${character.name}. Experience unique AI-powered character interactions and immersive storytelling.`}
       type="article"
       schema={chatSchema}
       keywords={[
@@ -45,10 +57,13 @@ export function ChatSEO({ character, chatId }: ChatSEOProps) {
         character.name,
         "interactive AI",
         "AI roleplay",
-        "virtual companion"
+        "virtual companion",
+        "AI storytelling",
+        "real-time chat"
       ]}
       breadcrumbs={breadcrumbs}
       author="AI Character Chat"
+      noindex={!chatId} // Don't index empty chat pages
     />
   );
 }
