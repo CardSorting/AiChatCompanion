@@ -71,6 +71,7 @@ export function CharacterCard({ character }: CharacterCardProps) {
         <Button 
           className="w-full"
           onClick={handleChatClick}
+          aria-label={`Start chat with ${character.characterName}`}
         >
           <MessageCircle className="h-4 w-4 mr-2" />
           Chat Now

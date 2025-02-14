@@ -6,6 +6,8 @@ import { useLocation } from "wouter";
 import { Wand2, Loader2 } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { useEffect } from "react";
+import { PageSEO } from "@/components/seo/page-seo";
+import { generateCharacterListSchema } from "@/lib/schema-generator";
 
 interface PaginatedResponse {
   characters: Character[];
@@ -25,6 +27,7 @@ export default function Characters() {
     isFetchingNextPage
   } = useInfiniteQuery<PaginatedResponse>({
     queryKey: ["/api/characters"],
+    initialPageParam: 1,
     queryFn: async ({ pageParam = 1 }) => {
       const response = await fetch(`/api/characters?page=${pageParam}&limit=9`);
       if (!response.ok) {
@@ -42,6 +45,8 @@ export default function Characters() {
       fetchNextPage();
     }
   }, [inView, hasNextPage, fetchNextPage]);
+
+  const allCharacters = data?.pages.flatMap(page => page.characters) ?? [];
 
   if (isLoading) {
     return (
@@ -61,45 +66,57 @@ export default function Characters() {
     );
   }
 
-  const allCharacters = data?.pages.flatMap(page => page.characters) ?? [];
-
   return (
-    <div className="container py-8 space-y-8">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold">Choose Your Character</h1>
-        <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-          Embark on unique conversations with these extraordinary characters, each with their own fascinating story to tell
-        </p>
-        <div className="flex items-center justify-center gap-4">
-          <Button onClick={() => setLocation("/characters/new")}>
-            <Wand2 className="h-4 w-4 mr-2" />
-            Create Custom Character
-          </Button>
+    <>
+      <PageSEO
+        title="AI Characters | Interactive Chat Experience"
+        description="Explore our diverse collection of AI characters. Each with unique personalities, backgrounds, and stories. Start an engaging conversation today!"
+        type="website"
+        schema={generateCharacterListSchema(allCharacters)}
+      />
+      <div className="container py-8 space-y-8">
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl font-bold">Choose Your Character</h1>
+          <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+            Embark on unique conversations with these extraordinary characters, each with their own fascinating story to tell
+          </p>
+          <div className="flex items-center justify-center gap-4">
+            <Button onClick={() => setLocation("/characters/new")}>
+              <Wand2 className="h-4 w-4 mr-2" />
+              Create Custom Character
+            </Button>
+          </div>
+        </div>
+
+        <div 
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+          role="list"
+          aria-label="AI Characters"
+        >
+          {allCharacters.map((character) => (
+            <div key={character.id} role="listitem">
+              <CharacterCard character={character} />
+            </div>
+          ))}
+        </div>
+
+        <div ref={ref} className="flex justify-center py-8">
+          {isFetchingNextPage ? (
+            <div className="flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading more characters...
+            </div>
+          ) : hasNextPage ? (
+            <p className="text-sm text-muted-foreground">Scroll for more characters</p>
+          ) : allCharacters.length > 0 ? (
+            <p className="text-sm text-muted-foreground">No more characters to load</p>
+          ) : null}
+        </div>
+
+        <div className="text-center text-sm text-muted-foreground">
+          <p>Want to create your own unique character? Use the button above to get started!</p>
         </div>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {allCharacters.map((character) => (
-          <CharacterCard key={character.id} character={character} />
-        ))}
-      </div>
-
-      <div ref={ref} className="flex justify-center py-8">
-        {isFetchingNextPage ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading more characters...
-          </div>
-        ) : hasNextPage ? (
-          <p className="text-sm text-muted-foreground">Scroll for more characters</p>
-        ) : allCharacters.length > 0 ? (
-          <p className="text-sm text-muted-foreground">No more characters to load</p>
-        ) : null}
-      </div>
-
-      <div className="text-center text-sm text-muted-foreground">
-        <p>Want to create your own unique character? Use the button above to get started!</p>
-      </div>
-    </div>
+    </>
   );
 }

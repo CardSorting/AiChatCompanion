@@ -19,6 +19,7 @@ export const characters = pgTable("characters", {
   personality: text("personality"),
   goals: text("goals"),
   relationships: text("relationships"),
+  description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -52,6 +53,7 @@ export const insertCharacterSchema = createInsertSchema(characters).pick({
   personality: true,
   goals: true,
   relationships: true,
+  description: true,
 });
 
 export const insertUserSchema = createInsertSchema(users)
@@ -87,6 +89,7 @@ export const configureCharacterSchema = z.object({
   personality: z.string().optional(),
   goals: z.string().optional(),
   relationships: z.string().optional(),
+  description: z.string().optional(),
 });
 
 export type Message = typeof messages.$inferSelect;

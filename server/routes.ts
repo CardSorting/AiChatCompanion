@@ -164,6 +164,14 @@ export function registerRoutes(app: Express): Server {
       console.log('Creating character with data:', req.body);
       const { characterName, userName, background, personality, goals, relationships } = configureCharacterSchema.parse(req.body);
 
+      // Generate a SEO-friendly description from character attributes
+      const description = [
+        background,
+        personality ? `With ${personality}` : '',
+        goals ? `Motivated by ${goals}` : '',
+        relationships ? `Connected through ${relationships}` : ''
+      ].filter(Boolean).join('. ');
+
       const systemPrompt = systemPromptTemplate
         .replace(/\{\{char\}\}/g, characterName)
         .replace(/\{\{user\}\}/g, userName);
@@ -191,6 +199,7 @@ export function registerRoutes(app: Express): Server {
         personality,
         goals,
         relationships,
+        description, // Add the generated description
       });
 
       console.log('Character created successfully:', character.id);
