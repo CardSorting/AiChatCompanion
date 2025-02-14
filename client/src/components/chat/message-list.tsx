@@ -9,9 +9,10 @@ import { useAuth } from "@/hooks/use-auth";
 interface MessageListProps {
   messages: Message[];
   isLoading: boolean;
+  characterName?: string;
 }
 
-export function MessageList({ messages, isLoading }: MessageListProps) {
+export function MessageList({ messages, isLoading, characterName }: MessageListProps) {
   const { user } = useAuth();
 
   if (isLoading) {
@@ -76,7 +77,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
             const showHeader = !isSameSender || index === 0;
             const avatarColor = isUser ? user?.avatarColor || '#6366f1' : undefined;
-            const displayName = isUser ? user?.displayName || user?.username : 'Assistant';
+            const displayName = isUser ? (user?.displayName || user?.username) : (characterName || 'Assistant');
 
             return (
               <div
