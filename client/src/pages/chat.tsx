@@ -81,7 +81,6 @@ export default function Chat({ params }: ChatProps) {
     messageMutation.mutate(content);
   };
 
-  // Add smooth scroll for new messages
   useEffect(() => {
     if (chatContainerRef.current && messages?.length) {
       const scrollContainer = chatContainerRef.current;
@@ -92,7 +91,6 @@ export default function Chat({ params }: ChatProps) {
     }
   }, [messages?.length]);
 
-  // Redirect if not authenticated
   if (!user) {
     setLocation("/auth");
     return null;
@@ -127,10 +125,10 @@ export default function Chat({ params }: ChatProps) {
         canonicalPath={`/chat/${characterId}`}
       />
       <div className="min-h-screen bg-background">
-        <div className="flex h-[100dvh] flex-col md:flex-row overflow-hidden">
+        <div className="flex h-[100dvh] flex-col md:flex-row">
           <ChatSidebar currentCharacterId={characterId} />
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-20">
+          <main className="flex-1 flex flex-col">
+            <div className="border-b px-4 py-3 flex items-center gap-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
               <div className="flex-1">
                 <h2 className="text-lg font-semibold leading-none">{character.characterName}</h2>
                 <p className="text-sm text-muted-foreground mt-1">Chat session with {character.userName}</p>
@@ -144,9 +142,9 @@ export default function Chat({ params }: ChatProps) {
                 Change Character
               </Button>
             </div>
-            <div className="flex-1 overflow-hidden relative">
+            <div className="flex-1 flex flex-col relative">
               <ScrollArea 
-                className="h-full p-4" 
+                className="flex-1 p-4" 
                 ref={chatContainerRef}
                 scrollHideDelay={100}
               >
@@ -155,14 +153,14 @@ export default function Chat({ params }: ChatProps) {
                   isLoading={messagesLoading}
                 />
               </ScrollArea>
-              <div className="p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+              <div className="sticky bottom-0 p-4 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                 <MessageInput 
                   onSend={handleSend}
                   isLoading={messageMutation.isPending}
                 />
               </div>
             </div>
-          </div>
+          </main>
         </div>
       </div>
     </>
