@@ -28,6 +28,9 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  displayName: text("display_name"),
+  avatarColor: text("avatar_color").default('#6366f1'),
+  bio: text("bio"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -61,10 +64,24 @@ export const insertUserSchema = createInsertSchema(users)
     username: true,
     email: true,
     password: true,
+    displayName: true,
+    avatarColor: true,
+    bio: true,
   })
   .extend({
     password: z.string().min(6, "Password must be at least 6 characters"),
     email: z.string().email("Invalid email address"),
+    displayName: z.string().optional(),
+    avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color format").optional(),
+    bio: z.string().max(160, "Bio must be 160 characters or less").optional(),
+  });
+
+export const updateProfileSchema = insertUserSchema
+  .omit({ username: true, email: true, password: true })
+  .extend({
+    displayName: z.string().max(50, "Display name must be 50 characters or less").optional(),
+    avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color format").optional(),
+    bio: z.string().max(160, "Bio must be 160 characters or less").optional(),
   });
 
 export const insertChatSessionSchema = createInsertSchema(chatSessions).pick({
@@ -103,3 +120,4 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type LoginRequest = z.infer<typeof loginSchema>;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
+export type UpdateProfile = z.infer<typeof updateProfileSchema>;

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bot, User } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
+import { useAuth } from "@/hooks/use-auth";
 
 interface MessageListProps {
   messages: Message[];
@@ -11,6 +12,8 @@ interface MessageListProps {
 }
 
 export function MessageList({ messages, isLoading }: MessageListProps) {
+  const { user } = useAuth();
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -72,6 +75,8 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             const isSameSender = prevMessage && prevMessage.role === message.role;
             const isLastInGroup = !nextMessage || nextMessage.role !== message.role;
             const showHeader = !isSameSender || index === 0;
+            const avatarColor = isUser ? user?.avatarColor || '#6366f1' : undefined;
+            const displayName = isUser ? user?.displayName || user?.username : 'Assistant';
 
             return (
               <div
@@ -88,8 +93,9 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                     <Avatar 
                       className={cn(
                         "h-6 w-6 shrink-0 select-none", 
-                        isUser ? "bg-primary" : "bg-muted"
+                        isUser ? "" : "bg-muted"
                       )}
+                      style={isUser ? { backgroundColor: avatarColor } : undefined}
                     >
                       <AvatarFallback>
                         {isUser ? (
@@ -103,7 +109,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                       "text-sm font-semibold",
                       isUser ? "text-primary" : "text-foreground"
                     )}>
-                      {isUser ? "You" : "Assistant"}
+                      {displayName}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {format(new Date(message.timestamp), "h:mm a")}

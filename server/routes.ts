@@ -2,12 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
-import { sendMessageSchema, configureCharacterSchema } from "@shared/schema";
+import { sendMessageSchema, configureCharacterSchema, updateProfileSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import fs from 'fs';
 import path from 'path';
 import { setupAuth } from "./auth";
-import type {User} from "./auth";
+import type { User as ExpressUser } from "@shared/schema";
 import sitemapRouter from './routes/sitemap';
 
 if (!process.env.OPENROUTER_API_KEY) {
@@ -102,6 +102,60 @@ export function registerRoutes(app: Express): Server {
   seedSampleCharacters();
 
   app.use('/', sitemapRouter);
+
+  // Add new profile routes
+  app.patch("/api/profile", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const userId = (req.user as ExpressUser).id;
+      const profileData = updateProfileSchema.parse(req.body);
+      const updatedUser = await storage.updateUserProfile(userId, profileData);
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors.map(e => ({
+            path: e.path.join('.'),
+            message: e.message
+          }))
+        });
+      }
+      console.error('Error updating profile:', error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  app.get("/api/profile/:userId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+
+      const profile = await storage.getUserProfile(userId);
+      if (!profile) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Remove sensitive information before sending
+      const { password, email, ...publicProfile } = profile;
+      res.json(publicProfile);
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
 
   app.get("/api/messages/:characterId", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -246,7 +300,7 @@ export function registerRoutes(app: Express): Server {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const userId = (req.user as User).id;
+      const userId = (req.user as ExpressUser).id;
       const sessions = await storage.getChatSessions(userId);
       res.json(sessions);
     } catch (error) {
@@ -262,7 +316,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const { content, characterId } = sendMessageSchema.parse(req.body);
       const character = await storage.getCharacter(characterId);
-      const userId = (req.user as User).id;
+      const userId = (req.user as ExpressUser).id;
 
       if (!character) {
         return res.status(404).json({ 
@@ -325,7 +379,7 @@ export function registerRoutes(app: Express): Server {
     }
     try {
       const characterId = parseInt(req.params.id);
-      const userId = (req.user as User).id;
+      const userId = (req.user as ExpressUser).id;
 
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });

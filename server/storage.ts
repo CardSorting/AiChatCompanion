@@ -30,6 +30,10 @@ export interface IStorage {
   getChatSessions(userId: number): Promise<(ChatSession & { character: Character })[]>;
   updateSessionLastMessage(sessionId: number): Promise<void>;
 
+  // New profile operations
+  updateUserProfile(userId: number, profile: UpdateProfile): Promise<User>;
+  getUserProfile(userId: number): Promise<User | undefined>;
+
   // Session store
   sessionStore: session.Store;
 }
@@ -44,7 +48,7 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  // Existing message methods remain unchanged
+  // Existing message methods
   async getMessages(characterId: number): Promise<Message[]> {
     return await db
       .select()
@@ -78,7 +82,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.characterId, characterId));
   }
 
-  // Existing character methods remain unchanged
+  // Existing character methods
   async getCharacter(id: number): Promise<Character | undefined> {
     const [character] = await db
       .select()
@@ -115,7 +119,7 @@ export class DatabaseStorage implements IStorage {
     return character;
   }
 
-  // Existing user methods remain unchanged
+  // Existing user methods
   async createUser(user: InsertUser): Promise<User> {
     const [newUser] = await db
       .insert(users)
@@ -180,10 +184,27 @@ export class DatabaseStorage implements IStorage {
       .where(eq(chatSessions.id, sessionId));
   }
 
-  // Add getAllCharacters method to DatabaseStorage class
-  async getAllCharacters(): Promise<Character[]> {
-    return await db.select().from(characters);
+  // New profile methods
+  async updateUserProfile(userId: number, profile: UpdateProfile): Promise<User> {
+    const [updatedUser] = await db
+      .update(users)
+      .set(profile)
+      .where(eq(users.id, userId))
+      .returning();
+    return updatedUser;
+  }
+
+  async getUserProfile(userId: number): Promise<User | undefined> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId));
+    return user;
   }
 }
 
 export const storage = new DatabaseStorage();
+
+interface UpdateProfile {
+  [key: string]: any;
+}
