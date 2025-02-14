@@ -1,0 +1,54 @@
+import { PageSEO } from "./page-seo";
+
+interface ChatSEOProps {
+  character: {
+    name: string;
+    description: string;
+    image?: string;
+  };
+  chatId?: string;
+}
+
+export function ChatSEO({ character, chatId }: ChatSEOProps) {
+  const chatSchema = {
+    "@type": "Conversation",
+    "about": {
+      "@type": "Character",
+      "name": character.name,
+      "description": character.description,
+      "image": character.image
+    },
+    "identifier": chatId,
+    "provider": {
+      "@type": "Organization",
+      "name": "AI Character Chat",
+      "url": import.meta.env.VITE_SITE_URL
+    }
+  };
+
+  const breadcrumbs = [
+    { name: "Home", item: "/" },
+    { name: "Characters", item: "/characters" },
+    { name: character.name, item: `/characters/${character.name.toLowerCase()}` },
+    { name: "Chat", item: `/chat/${chatId}` }
+  ];
+
+  return (
+    <PageSEO
+      title={`Chat with ${character.name} - AI Character Chat`}
+      description={`Have an interactive conversation with ${character.name}. Experience unique AI-powered character interactions.`}
+      type="article"
+      schema={chatSchema}
+      keywords={[
+        "AI chat",
+        "character conversation",
+        character.name,
+        "interactive AI",
+        "AI roleplay",
+        "virtual companion"
+      ]}
+      breadcrumbs={breadcrumbs}
+      author="AI Character Chat"
+    />
+  );
+}
