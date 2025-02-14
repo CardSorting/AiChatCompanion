@@ -25,7 +25,7 @@ export default function Chat({ params }: ChatProps) {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [_, setLocation] = useLocation();
   const characterId = parseInt(params.id);
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
     queryKey: ["/api/messages", characterId, user?.id],
@@ -91,8 +91,30 @@ export default function Chat({ params }: ChatProps) {
     }
   }, [messages?.length]);
 
+  // Wait for auth state to be loaded before redirecting
+  useEffect(() => {
+    if (!authLoading && !user) {
+      setLocation("/auth");
+    }
+  }, [authLoading, user, setLocation]);
+
+  // Show loading state while checking auth
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="flex h-screen flex-col md:flex-row">
+          <ChatSidebar currentCharacterId={characterId} />
+          <div className="flex-1 p-4">
+            <Card className="w-full h-full flex items-center justify-center">
+              <div className="text-center text-muted-foreground">Loading...</div>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
-    setLocation("/auth");
     return null;
   }
 

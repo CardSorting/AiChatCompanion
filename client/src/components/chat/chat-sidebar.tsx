@@ -52,8 +52,8 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
       // Invalidate queries to refresh the data
       queryClient.invalidateQueries({ queryKey: ["/api/messages", characterId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat-sessions", user?.id] });
-      // Reload the current chat page to show the new empty chat
-      window.location.reload();
+      // Instead of reloading, just invalidate the queries which will trigger a refetch
+      queryClient.refetchQueries({ queryKey: ["/api/messages", characterId] });
     },
     onError: () => {
       toast({
@@ -122,57 +122,48 @@ export function ChatSidebar({ currentCharacterId }: ChatSidebarProps) {
     </div>
   );
 
-  // Mobile Drawer
-  const MobileDrawer = () => (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden">
-          <Menu className="h-5 w-5" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" className="p-0">
-        <SheetTitle className="px-4 py-3 text-lg font-semibold border-b">
-          Chat History
-        </SheetTitle>
-        <ScrollArea className="h-[calc(100%-4rem)] px-2">
-          <SidebarContent />
-        </ScrollArea>
-      </SheetContent>
-    </Sheet>
-  );
-
-  // Desktop Sidebar
-  const DesktopSidebar = () => (
-    <div
-      className={cn(
-        "hidden md:block h-[calc(100vh-2rem)] bg-background border-r transition-all duration-300",
-        isCollapsed ? "w-12" : "w-64"
-      )}
-    >
-      <div className="flex items-center justify-between p-2 border-b">
-        {!isCollapsed && <span className="text-sm font-semibold">Chat History</span>}
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("h-8 w-8", isCollapsed && "mx-auto")}
-          onClick={toggleSidebar}
-        >
-          {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-        </Button>
-      </div>
-
-      {!isCollapsed && (
-        <ScrollArea className="h-[calc(100%-3rem)] p-2">
-          <SidebarContent />
-        </ScrollArea>
-      )}
-    </div>
-  );
-
   return (
     <>
-      <MobileDrawer />
-      <DesktopSidebar />
+      <Sheet>
+        <SheetTrigger asChild>
+          <Button variant="ghost" size="icon" className="md:hidden">
+            <Menu className="h-5 w-5" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="p-0">
+          <SheetTitle className="px-4 py-3 text-lg font-semibold border-b">
+            Chat History
+          </SheetTitle>
+          <ScrollArea className="h-[calc(100%-4rem)] px-2">
+            <SidebarContent />
+          </ScrollArea>
+        </SheetContent>
+      </Sheet>
+
+      <div
+        className={cn(
+          "hidden md:block h-[calc(100vh-2rem)] bg-background border-r transition-all duration-300",
+          isCollapsed ? "w-12" : "w-64"
+        )}
+      >
+        <div className="flex items-center justify-between p-2 border-b">
+          {!isCollapsed && <span className="text-sm font-semibold">Chat History</span>}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn("h-8 w-8", isCollapsed && "mx-auto")}
+            onClick={toggleSidebar}
+          >
+            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </Button>
+        </div>
+
+        {!isCollapsed && (
+          <ScrollArea className="h-[calc(100%-3rem)] p-2">
+            <SidebarContent />
+          </ScrollArea>
+        )}
+      </div>
     </>
   );
 }
