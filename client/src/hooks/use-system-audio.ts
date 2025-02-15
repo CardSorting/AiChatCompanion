@@ -28,18 +28,20 @@ export function useSystemAudio() {
       // Request system audio with clearer instructions
       toast({
         title: "Share System Audio",
-        description: "Please select 'Share system audio' when choosing a tab to share.",
+        description: "Please select a tab and enable 'Share tab audio' in the dialog.",
         duration: 5000,
       });
 
       const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          displaySurface: "browser",
+        },
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
           sampleRate: 44100,
           autoGainControl: true,
         },
-        video: false
       });
 
       // Store stream reference for cleanup
@@ -48,10 +50,12 @@ export function useSystemAudio() {
       // Check if audio track is available
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack) {
-        throw new Error('System audio sharing was not enabled. Please make sure to check "Share system audio" when selecting a tab.');
+        throw new Error('System audio sharing was not enabled. Please make sure to check "Share tab audio" when selecting a tab.');
       }
 
-      mediaRecorder.current = new MediaRecorder(stream);
+      // Create a new stream with only the audio track
+      const audioStream = new MediaStream([audioTrack]);
+      mediaRecorder.current = new MediaRecorder(audioStream);
       audioChunks.current = [];
 
       mediaRecorder.current.ondataavailable = (event) => {
