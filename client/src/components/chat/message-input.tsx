@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSystemAudio } from "@/hooks/use-system-audio";
 
 interface MessageInputProps {
   onSend: (content: string) => void;
@@ -14,6 +15,16 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
   const [isTyping, setIsTyping] = useState(false);
   const typingTimeoutRef = useRef<NodeJS.Timeout>();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const {
+    isRecording,
+    audioData,
+    transcription,
+    error,
+    startRecording,
+    stopRecording,
+    transcribeAudio,
+  } = useSystemAudio();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +62,19 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
     }, 1000);
   };
 
+  const handleRecordingComplete = async () => {
+    if (audioData) {
+      await transcribeAudio();
+    }
+  };
+
+  // Handle transcription updates
+  useEffect(() => {
+    if (transcription) {
+      setContent(prev => prev + (prev ? '\n' : '') + transcription);
+    }
+  }, [transcription]);
+
   // Auto-resize textarea
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -70,6 +94,11 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
 
   return (
     <div className="space-y-2 max-w-screen-lg mx-auto">
+      {error && (
+        <div className="text-xs text-destructive px-2">
+          {error}
+        </div>
+      )}
       {isTyping && (
         <div className="text-xs text-muted-foreground animate-fade-in px-2">
           Typing...
@@ -86,8 +115,9 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
             className={cn(
               "min-h-[44px] max-h-[200px] resize-none transition-all duration-200",
               "focus-visible:ring-1 focus-visible:ring-primary",
-              "pr-12", // Make room for character count
-              "text-base md:text-sm" // Larger text on mobile
+              "pr-12",
+              "text-base md:text-sm",
+              isRecording && "border-red-500"
             )}
             disabled={isLoading}
           />
@@ -95,6 +125,25 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
             {content.length}
           </span>
         </div>
+        <Button
+          type="button"
+          size="icon"
+          variant={isRecording ? "destructive" : "outline"}
+          onClick={isRecording ? () => { stopRecording(); handleRecordingComplete(); } : startRecording}
+          disabled={isLoading}
+          className={cn(
+            "shrink-0 h-11 w-11",
+            "transition-all duration-200",
+            "hover:scale-105 active:scale-95",
+            isLoading && "cursor-not-allowed"
+          )}
+        >
+          {isRecording ? (
+            <Square className="h-5 w-5" />
+          ) : (
+            <Mic className="h-5 w-5" />
+          )}
+        </Button>
         <Button 
           type="submit" 
           size="icon"
