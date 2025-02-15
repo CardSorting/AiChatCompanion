@@ -22,8 +22,12 @@ export function useSystemAudio() {
 
   const startRecording = useCallback(async () => {
     try {
-      // Clear any previous errors
-      setState(prev => ({ ...prev, error: null }));
+      // Clear any previous errors and transcription
+      setState(prev => ({ 
+        ...prev, 
+        error: null, 
+        transcription: null 
+      }));
 
       // Request system audio with clearer instructions
       toast({
@@ -142,6 +146,7 @@ export function useSystemAudio() {
     }
 
     try {
+      setState(prev => ({ ...prev, error: null }));
       const formData = new FormData();
       formData.append('audio', state.audioData);
 
@@ -150,12 +155,13 @@ export function useSystemAudio() {
         body: formData,
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        throw new Error('Transcription failed');
+        throw new Error(data.error || 'Transcription failed');
       }
 
-      const { text } = await response.json();
-      setState(prev => ({ ...prev, transcription: text }));
+      setState(prev => ({ ...prev, transcription: data.text }));
 
       toast({
         title: "Transcription Complete",
@@ -163,14 +169,16 @@ export function useSystemAudio() {
       });
     } catch (error) {
       console.error('Transcription error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to transcribe audio';
       setState(prev => ({
         ...prev,
-        error: 'Failed to transcribe audio.'
+        error: errorMessage,
+        transcription: null
       }));
       toast({
         variant: "destructive",
         title: "Transcription Error",
-        description: "Failed to transcribe audio. Please try again.",
+        description: errorMessage,
       });
     }
   }, [state.audioData, toast]);
