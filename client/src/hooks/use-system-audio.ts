@@ -12,6 +12,7 @@ export function useSystemAudio() {
   const { toast } = useToast();
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const audioChunks = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
   const [state, setState] = useState<SystemAudioState>({
     isRecording: false,
     audioData: null,
@@ -21,14 +22,34 @@ export function useSystemAudio() {
 
   const startRecording = useCallback(async () => {
     try {
+      // Clear any previous errors
+      setState(prev => ({ ...prev, error: null }));
+
+      // Request system audio with clearer instructions
+      toast({
+        title: "Share System Audio",
+        description: "Please select 'Share system audio' when choosing a tab to share.",
+        duration: 5000,
+      });
+
       const stream = await navigator.mediaDevices.getDisplayMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
           sampleRate: 44100,
+          autoGainControl: true,
         },
         video: false
       });
+
+      // Store stream reference for cleanup
+      streamRef.current = stream;
+
+      // Check if audio track is available
+      const audioTrack = stream.getAudioTracks()[0];
+      if (!audioTrack) {
+        throw new Error('System audio sharing was not enabled. Please make sure to check "Share system audio" when selecting a tab.');
+      }
 
       mediaRecorder.current = new MediaRecorder(stream);
       audioChunks.current = [];
@@ -48,7 +69,10 @@ export function useSystemAudio() {
         }));
 
         // Cleanup
-        stream.getTracks().forEach(track => track.stop());
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = null;
+        }
       };
 
       mediaRecorder.current.start(1000);
@@ -60,15 +84,36 @@ export function useSystemAudio() {
       });
     } catch (error) {
       console.error('Error starting recording:', error);
-      setState(prev => ({
-        ...prev,
-        error: 'Failed to start recording. Please make sure you grant the necessary permissions.'
-      }));
-      toast({
-        variant: "destructive",
-        title: "Recording Error",
-        description: "Failed to start recording. Please make sure you grant the necessary permissions.",
-      });
+
+      // Cleanup any partial setup
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+
+      if (error instanceof Error) {
+        if (error.name === 'NotAllowedError') {
+          setState(prev => ({
+            ...prev,
+            error: 'Permission denied. Please allow system audio sharing and try again.'
+          }));
+          toast({
+            variant: "destructive",
+            title: "Permission Denied",
+            description: "Please allow system audio sharing and try again.",
+          });
+        } else {
+          setState(prev => ({
+            ...prev,
+            error: 'Failed to start recording. Please make sure you grant the necessary permissions.'
+          }));
+          toast({
+            variant: "destructive",
+            title: "Recording Error",
+            description: error.message || "Failed to start recording.",
+          });
+        }
+      }
     }
   }, [toast]);
 
@@ -107,7 +152,7 @@ export function useSystemAudio() {
 
       const { text } = await response.json();
       setState(prev => ({ ...prev, transcription: text }));
-      
+
       toast({
         title: "Transcription Complete",
         description: "Audio has been successfully transcribed.",
