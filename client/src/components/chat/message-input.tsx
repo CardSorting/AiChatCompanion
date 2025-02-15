@@ -71,7 +71,17 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
   // Handle transcription updates
   useEffect(() => {
     if (transcription) {
-      setContent(prev => prev + (prev ? '\n' : '') + transcription);
+      // Set the content directly to the transcription, maintaining the textarea's controlled state
+      setContent(transcription);
+
+      // Reset the transcription in the audio hook
+      const textArea = textareaRef.current;
+      if (textArea) {
+        textArea.focus();
+        textArea.style.height = 'auto';
+        const newHeight = Math.min(textArea.scrollHeight, 200);
+        textArea.style.height = newHeight + 'px';
+      }
     }
   }, [transcription]);
 
@@ -144,8 +154,8 @@ export function MessageInput({ onSend, isLoading }: MessageInputProps) {
             <Mic className="h-5 w-5" />
           )}
         </Button>
-        <Button 
-          type="submit" 
+        <Button
+          type="submit"
           size="icon"
           variant="default"
           disabled={isLoading || !content.trim()}
