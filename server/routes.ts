@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import { setupAuth } from "./auth";
 import type { User as ExpressUser } from "@shared/schema";
 import sitemapRouter from './routes/sitemap';
+import transcriptionRouter from './routes/transcription';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage } from 'http';
 import type { Session } from 'express-session';
@@ -267,6 +268,7 @@ export function registerRoutes(app: Express): Server {
   seedSampleCharacters();
 
   app.use('/', sitemapRouter);
+  app.use('/', transcriptionRouter);
 
   // Profile routes
   app.patch("/api/profile", async (req, res) => {
