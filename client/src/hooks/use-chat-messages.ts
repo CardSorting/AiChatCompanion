@@ -3,12 +3,7 @@ import { useWebSocket } from "./use-websocket";
 import { useEffect } from "react";
 import type { Message } from "@shared/schema";
 import { useAuth } from "./use-auth";
-
-interface ChatMessage {
-  type: 'message';
-  data: Message;
-  characterId: number;
-}
+import type { WebSocketMessage } from "@shared/domain/interfaces/websocket-service";
 
 export function useChatMessages(characterId: number) {
   const queryClient = useQueryClient();
@@ -31,7 +26,7 @@ export function useChatMessages(characterId: number) {
   useEffect(() => {
     if (!ws) return;
 
-    const handleMessage = (message: ChatMessage) => {
+    const handleMessage = (message: WebSocketMessage) => {
       if (message.type === 'message' && message.characterId === characterId) {
         queryClient.setQueryData<Message[]>(
           ["/api/messages", characterId, user?.id],
@@ -43,7 +38,6 @@ export function useChatMessages(characterId: number) {
       }
     };
 
-    // Use the WebSocket service's onMessage method instead of addEventListener
     ws.onMessage(handleMessage);
 
     return () => {

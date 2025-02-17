@@ -16,26 +16,45 @@ export function useWebSocket() {
         title: "Connection Lost",
         description: "Lost connection to chat server. Attempting to reconnect...",
       });
+    } else {
+      console.log('WebSocket connected successfully');
     }
   }, [toast]);
 
   useEffect(() => {
-    if (!user) return;
+    // Only establish connection when user is authenticated
+    if (!user) {
+      console.log('No authenticated user, skipping WebSocket connection');
+      return;
+    }
 
+    console.log('Initializing WebSocket connection for user:', user.id);
     const wsService = new WebSocketServiceImpl();
     wsServiceRef.current = wsService;
 
     wsService.onConnectionChange(handleConnectionChange);
-    wsService.connect();
+    wsService.connect().catch(error => {
+      console.error('Failed to establish WebSocket connection:', error);
+      toast({
+        variant: "destructive",
+        title: "Connection Error",
+        description: "Failed to connect to chat server. Please try again later.",
+      });
+    });
 
     return () => {
+      console.log('Cleaning up WebSocket connection');
       wsService.disconnect();
       wsServiceRef.current = null;
     };
-  }, [user, handleConnectionChange]);
+  }, [user, handleConnectionChange, toast]);
 
   const sendMessage = useCallback((message: WebSocketMessage) => {
-    wsServiceRef.current?.sendMessage(message);
+    if (!wsServiceRef.current?.isConnected) {
+      console.warn('Attempted to send message while disconnected');
+      return;
+    }
+    wsServiceRef.current.sendMessage(message);
   }, []);
 
   return {

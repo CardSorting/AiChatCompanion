@@ -18,18 +18,9 @@ export class WebSocketServiceImpl implements WebSocketService {
   ) {}
 
   private getWebSocketUrl(): string {
-    const location = window.location;
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = location.host || location.hostname;
-
-    // Handle Replit environment
-    if (host.includes('.replit.dev')) {
-      return `${protocol}//${host}/ws`;
-    }
-
-    // Local development
-    const port = location.port || '5000';
-    return `${protocol}//${location.hostname}:${port}/ws`;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    return `${protocol}//${host}/ws`;
   }
 
   get isConnected(): boolean {
@@ -38,6 +29,11 @@ export class WebSocketServiceImpl implements WebSocketService {
 
   async connect(): Promise<void> {
     try {
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        console.log('WebSocket already connected');
+        return;
+      }
+
       const wsUrl = this.getWebSocketUrl();
       console.log('Attempting WebSocket connection to:', wsUrl);
 
@@ -82,12 +78,14 @@ export class WebSocketServiceImpl implements WebSocketService {
     this.notifyConnectionChange(false);
   }
 
-  private handleClose(): void {
-    console.log('WebSocket connection closed');
+  private handleClose(event: CloseEvent): void {
+    console.log(`WebSocket connection closed: ${event.code} - ${event.reason}`);
     this.cleanup();
     this._isConnected = false;
     this.notifyConnectionChange(false);
-    this.scheduleReconnect();
+    if (event.code !== 1000) { // Normal closure
+      this.scheduleReconnect();
+    }
   }
 
   private cleanup(): void {
@@ -103,6 +101,9 @@ export class WebSocketServiceImpl implements WebSocketService {
   }
 
   private setupHeartbeat(): void {
+    if (this.heartbeatInterval) {
+      clearInterval(this.heartbeatInterval);
+    }
     this.heartbeatInterval = setInterval(() => {
       if (this.ws?.readyState === WebSocket.OPEN) {
         this.sendMessage({ type: 'pong' });
@@ -111,18 +112,21 @@ export class WebSocketServiceImpl implements WebSocketService {
   }
 
   private scheduleReconnect(): void {
-    if (this.reconnectAttempts < this.config.maxReconnectAttempts) {
-      const delay = Math.min(
-        this.config.baseReconnectDelay * Math.pow(2, this.reconnectAttempts),
-        30000
-      );
-      this.reconnectAttempts++;
-      console.log(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts})`);
-
-      this.reconnectTimeout = setTimeout(() => {
-        this.connect();
-      }, delay);
+    if (this.reconnectAttempts >= this.config.maxReconnectAttempts) {
+      console.log('Maximum reconnection attempts reached');
+      return;
     }
+
+    const delay = Math.min(
+      this.config.baseReconnectDelay * Math.pow(2, this.reconnectAttempts),
+      30000
+    );
+    this.reconnectAttempts++;
+    console.log(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts})`);
+
+    this.reconnectTimeout = setTimeout(() => {
+      this.connect();
+    }, delay);
   }
 
   private notifyConnectionChange(connected: boolean): void {
@@ -132,13 +136,19 @@ export class WebSocketServiceImpl implements WebSocketService {
   disconnect(): void {
     this.cleanup();
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.close();
+      this.ws.close(1000, 'Client disconnecting');
     }
   }
 
   sendMessage(message: WebSocketMessage): void {
-    if (this.ws?.readyState === WebSocket.OPEN) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      console.warn('Cannot send message: WebSocket is not connected');
+      return;
+    }
+    try {
       this.ws.send(JSON.stringify(message));
+    } catch (error) {
+      console.error('Error sending WebSocket message:', error);
     }
   }
 
