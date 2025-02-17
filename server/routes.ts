@@ -62,7 +62,10 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
             maxAge: 24 * 60 * 60 * 1000, // 24 hours
-          }
+            path: '/',
+            httpOnly: true
+          },
+          name: 'session'
         });
 
         await new Promise((resolve) => {
@@ -262,7 +265,41 @@ async function seedSampleCharacters() {
   }
 }
 
+const setupSecurityHeaders = (app: Express) => {
+  app.use((req, res, next) => {
+    // Content Security Policy
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        // Allow WebSocket connections
+        "connect-src 'self' wss: https://openrouter.ai/api/",
+        // Allow inline scripts and styles needed by the app
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        // Allow loading fonts
+        "font-src 'self' https://fonts.gstatic.com",
+        // Allow images from self and data URLs (for dynamic content)
+        "img-src 'self' data: blob:",
+        // Frame ancestors restriction
+        "frame-ancestors 'none'",
+        // Block mixed content
+        "upgrade-insecure-requests",
+      ].join('; ')
+    );
+
+    // Other security headers
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '1; mode=block');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    next();
+  });
+};
+
 export function registerRoutes(app: Express): Server {
+  setupSecurityHeaders(app);
   setupAuth(app);
   seedSampleCharacters();
 
