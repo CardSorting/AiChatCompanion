@@ -8,10 +8,7 @@ export function useWebSocket() {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!user) {
-      console.log('WebSocket: No authenticated user, skipping connection');
-      return;
-    }
+    if (!user) return;
 
     let reconnectTimeout: NodeJS.Timeout | null = null;
     let heartbeatInterval: NodeJS.Timeout | null = null;
@@ -20,26 +17,37 @@ export function useWebSocket() {
 
     const connect = () => {
       try {
-        // Get the current host and protocol from window.location
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const host = window.location.host;
-        const wsUrl = `${protocol}//${host}/ws`;
+        const origin = window.location.origin;
+        if (!origin) {
+          console.error('Failed to get origin from window.location');
+          return;
+        }
 
-        console.log('WebSocket attempting connection to:', wsUrl);
-        console.log('Current user:', user);
-        console.log('Document cookie:', document.cookie);
+        // Construct WebSocket URL based on environment
+        let wsUrl: string;
+        if (origin.includes('.replit.dev')) {
+          // For Replit environment
+          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
+        } else if (origin.startsWith('http://localhost')) {
+          // For local development
+          const port = window.location.port || '5000';
+          wsUrl = `ws://localhost:${port}/ws`;
+        } else {
+          // For other environments (e.g., production)
+          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
+        }
 
-        const ws = new WebSocket(wsUrl);
+        console.log('Attempting WebSocket connection to:', wsUrl);
+
+        // Create WebSocket with credentials
+        const ws = new WebSocket(wsUrl, undefined, {withCredentials: true}); // Added withCredentials
         wsRef.current = ws;
 
         ws.onopen = () => {
           console.log('WebSocket connected successfully');
           reconnectAttempts = 0;
 
-          // Start heartbeat after connection is established
-          if (heartbeatInterval) {
-            clearInterval(heartbeatInterval);
-          }
+          // Set up heartbeat interval
           heartbeatInterval = setInterval(() => {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: 'pong' }));
@@ -50,7 +58,6 @@ export function useWebSocket() {
         ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
-            console.log('WebSocket message received:', data);
             if (data.type === 'ping') {
               ws.send(JSON.stringify({ type: 'pong' }));
             }
@@ -61,13 +68,11 @@ export function useWebSocket() {
 
         ws.onerror = (error) => {
           console.error('WebSocket error:', error);
-          wsRef.current = null;
-
           if (reconnectAttempts === 0) {
             toast({
               variant: "destructive",
               title: "Connection Error",
-              description: "Failed to connect to chat server. Attempting to reconnect...",
+              description: "Failed to connect to chat server. Some features may be limited.",
             });
           }
         };
@@ -103,11 +108,10 @@ export function useWebSocket() {
 
       } catch (error) {
         console.error('WebSocket connection error:', error);
-        wsRef.current = null;
         toast({
           variant: "destructive",
           title: "Connection Error",
-          description: "Failed to connect to chat server. Please refresh the page.",
+          description: "Failed to connect to chat server. Some features may be limited.",
         });
       }
     };

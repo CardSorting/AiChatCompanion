@@ -36,23 +36,19 @@ export function setupAuth(app: Express) {
       secure: app.get("env") === "production",
       sameSite: "lax",
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
-      path: '/',
-      httpOnly: true
     },
-    name: 'session' // Using a generic name for security
   };
 
   if (app.get("env") === "production") {
     app.set("trust proxy", 1);
   }
 
-  // Initialize session middleware before passport
   app.use(session(sessionSettings));
   app.use(passport.initialize());
   app.use(passport.session());
 
   passport.use(
-    new LocalStrategy(async (username: string, password: string, done) => {
+    new LocalStrategy(async (username, password, done) => {
       try {
         const user = await storage.getUserByUsername(username);
         if (!user || !(await comparePasswords(password, user.password))) {
@@ -65,10 +61,7 @@ export function setupAuth(app: Express) {
     }),
   );
 
-  passport.serializeUser((user: Express.User, done) => {
-    done(null, user.id);
-  });
-
+  passport.serializeUser((user, done) => done(null, user.id));
   passport.deserializeUser(async (id: number, done) => {
     try {
       const user = await storage.getUser(id);
@@ -114,7 +107,7 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err: Error | null, user: Express.User | false, info: { message: string } | undefined) => {
+    passport.authenticate("local", (err, user, info) => {
       if (err) return next(err);
       if (!user) {
         return res.status(401).json({ message: info?.message || "Authentication failed" });

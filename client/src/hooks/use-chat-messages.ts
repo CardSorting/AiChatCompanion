@@ -17,9 +17,7 @@ export function useChatMessages(characterId: number) {
 
   const { data: messages, isLoading } = useQuery<Message[]>({
     queryKey: ["/api/messages", characterId, user?.id],
-    queryFn: () => fetch(`/api/messages/${characterId}`, {
-      credentials: 'include' // Add credentials to include session cookies
-    }).then(res => {
+    queryFn: () => fetch(`/api/messages/${characterId}`).then(res => {
       if (!res.ok) {
         throw new Error('Unauthorized access to chat');
       }

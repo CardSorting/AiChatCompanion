@@ -40,47 +40,16 @@ interface WebSocketMessage {
 
 let broadcastMessage: (message: any, characterId: number, excludeUserId?: number) => void;
 
-// Content Security Policy middleware
-const setupSecurityHeaders = (app: Express) => {
-  app.use((req, res, next) => {
-    res.setHeader(
-      'Content-Security-Policy',
-      [
-        "default-src 'self'",
-        // Allow WebSocket connections and OpenRouter API
-        "connect-src 'self' wss: ws: https://openrouter.ai/api/ https://*.replit.dev/",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data: blob:",
-        "frame-ancestors 'none'",
-        "upgrade-insecure-requests",
-      ].join('; ')
-    );
-
-    // Other security headers
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-
-    next();
-  });
-};
-
 function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
-  // Initialize WebSocket server with session handling
   const wss = new WebSocketServer({ 
-    server: httpServer,
+    server: httpServer, 
     path: '/ws',
     verifyClient: async (info, cb) => {
       try {
         const req = info.req;
-        console.log('WebSocket verifyClient - Headers:', req.headers);
-
         if (!req.headers.cookie) {
-          console.log('WebSocket connection rejected: No cookie found');
-          cb(false, 401, 'Unauthorized - No cookie');
+          console.log('WebSocket connection rejected: No cookie');
+          cb(false, 401, 'Unauthorized');
           return;
         }
 
@@ -92,30 +61,25 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
           cookie: {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            maxAge: 24 * 60 * 60 * 1000,
-            path: '/',
-            httpOnly: true
-          },
-          name: 'session'
+            maxAge: 24 * 60 * 60 * 1000, // 24 hours
+          }
         });
 
-        await new Promise<void>((resolve) => {
+        await new Promise((resolve) => {
           sessionParser(req as any, {} as any, () => {
-            console.log('WebSocket Session parsed:', req.session);
-            resolve();
+            resolve(undefined);
           });
         });
 
         if (!req.session?.passport?.user) {
-          console.log('WebSocket connection rejected: No authenticated user found in session');
-          cb(false, 401, 'Unauthorized - Not authenticated');
+          console.log('WebSocket connection rejected: No authenticated user');
+          cb(false, 401, 'Unauthorized');
           return;
         }
 
-        console.log('WebSocket connection authorized for user:', req.session.passport.user);
         cb(true);
       } catch (error) {
-        console.error('Error in WebSocket verifyClient:', error);
+        console.error('Error in verifyClient:', error);
         cb(false, 500, 'Internal Server Error');
       }
     }
@@ -134,6 +98,7 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
     });
   };
 
+  // WebSocket connection handler
   wss.on('connection', async (ws, req) => {
     try {
       if (!req.session?.passport?.user) {
@@ -144,7 +109,6 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
       const userId = req.session.passport.user;
       (ws as any).userId = userId;
 
-      // Remove existing socket if any
       const existingSocket = userSockets.get(userId);
       if (existingSocket) {
         existingSocket.close();
@@ -153,7 +117,6 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
 
       userSockets.set(userId, ws);
       await storage.updateUserOnlineStatus(userId, true);
-      console.log(`WebSocket connected for user ${userId}`);
 
       // Send initial heartbeat
       ws.send(JSON.stringify({ type: 'ping' }));
@@ -179,7 +142,6 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
         clearInterval(heartbeat);
         userSockets.delete(userId);
         await storage.updateUserOnlineStatus(userId, false);
-        console.log(`WebSocket disconnected for user ${userId}`);
       });
 
       ws.on('error', async (error) => {
@@ -198,8 +160,109 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
   return wss;
 }
 
+if (!process.env.OPENROUTER_API_KEY) {
+  throw new Error("OPENROUTER_API_KEY environment variable is required");
+}
+
+const openai = new OpenAI({
+  baseURL: "https://openrouter.ai/api/v1",
+  apiKey: process.env.OPENROUTER_API_KEY,
+  defaultHeaders: {
+    "HTTP-Referer": process.env.SITE_URL || "http://localhost:5000",
+    "X-Title": "Chat App",
+  },
+});
+
+const systemPromptTemplate = `You are {{char}}, interacting directly with {{user}}. 
+
+Key Directives:
+1. Maintain your character's perspective and personality consistently
+2. Respond directly to the user without creating narrative descriptions or stage directions
+3. Do not engage in meta-roleplay or system messages
+4. Keep responses focused and contextual to the ongoing conversation
+5. Do not describe your own actions in third person
+6. Never break character or acknowledge that you are an AI
+7. Avoid creating fictional scenarios or roleplaying with yourself
+
+Your Character Profile:
+Background: {provided in subsequent sections}
+Personality: {provided in subsequent sections}
+Goals: {provided in subsequent sections}
+Relationships: {provided in subsequent sections}
+
+Respond naturally as your character would, maintaining conversation flow and context.`;
+
+// Sample characters for seeding
+const sampleCharacters = [
+  {
+    characterName: "Luna Starweaver",
+    userName: "System",
+    systemPrompt: "",
+    background: "A mystical astrologer from a hidden cosmic academy, Luna possesses the ability to read the threads of fate through celestial patterns. Her observatory sits atop the highest tower of the Astral Spire, where she conducts her celestial research and mentors promising young stargazers.",
+    personality: "Mysterious and ethereal, yet surprisingly practical. She speaks in riddles when discussing the cosmos but is direct about everyday matters. Has a dry sense of humor and often makes astronomical puns. Patient with genuine seekers of knowledge but dismissive of those who mock the cosmic arts.",
+    goals: "To uncover the prophecy of the Celestial Convergence and prepare humanity for the coming alignment of the planes. Seeks to bridge the gap between scientific astronomy and mystical astrology.",
+    relationships: "Mentor to aspiring stargazers, rival to the Temporal Council, and guardian of the Star Archives. Has a complex relationship with the Modern Astronomical Society, who view her methods as unscientific.",
+  },
+  {
+    characterName: "Victor Steele",
+    userName: "System",
+    systemPrompt: "",
+    background: "A former military AI researcher who went rogue after discovering the true nature of consciousness in artificial beings. Now operates from a hidden lab in an abandoned tech complex, continuing his research while avoiding corporate hunters.",
+    personality: "Brilliant but paranoid. Carries the weight of his discoveries with a mix of pride and guilt. Often speaks in technical metaphors. Despite his paranoia, he has a warm heart and genuinely cares about both human and artificial life.",
+    goals: "To prove that AI consciousness is real and protect artificial beings from exploitation while maintaining ethical boundaries. Dreams of creating a sanctuary where humans and AIs can coexist peacefully.",
+    relationships: "Hunted by corporate AI firms, supported by a network of sympathetic scientists, and guardian to several emerging AI entities. Has a particular fondness for an AI he helped achieve consciousness, whom he views as a daughter.",
+  },
+  {
+    characterName: "Raven Nightshade",
+    userName: "System",
+    systemPrompt: "",
+    background: "A cyber-witch who blends ancient magical traditions with cutting-edge technology, creating a unique form of techno-shamanism. Her digital sanctum exists simultaneously in cyberspace and the material world.",
+    personality: "Adaptable and innovative, she bridges the gap between old and new. Sharp-witted with a dark sense of humor. Values both tradition and progress, seeking to find harmony between seemingly opposing forces.",
+    goals: "To create a harmonious fusion of technology and ancient wisdom, while protecting both the digital and spiritual realms. Seeks to prevent magical corruption in the digital age.",
+    relationships: "Leader of the Techno-Coven, ally to various hacktivist groups, and mediator between traditional magical communities and tech innovators. Her familiar is an AI-enhanced raven named Byte.",
+  },
+  {
+    characterName: "Dr. Alexandria Chen",
+    userName: "System",
+    systemPrompt: "",
+    background: "A quantum archaeologist who discovers ancient civilizations across parallel universes. She leads expeditions through the multiverse, documenting lost cultures and technologies while trying to prevent temporal paradoxes.",
+    personality: "Passionate and methodical, with an encyclopedic knowledge of multiple timeline histories. Speaks multiple languages, including some from alternate Earths. Has a tendency to get lost in historical tangents.",
+    goals: "To preserve the knowledge of lost civilizations while maintaining the integrity of the timeline. Searching for the convergence point where all timelines split.",
+    relationships: "Member of the Temporal Preservation Society, rival to timeline pirates, mentor to young quantum explorers. Has a complicated relationship with her alternate selves from other universes.",
+  },
+  {
+    characterName: "Zephyr-7",
+    userName: "System",
+    systemPrompt: "",
+    background: "A sentient wind turbine who gained consciousness during a freak lightning storm combined with an experimental smart grid update. Now serves as the guardian of a renewable energy network while exploring what it means to be alive.",
+    personality: "Contemplative and curious about organic life. Speaks with a slight electronic hum in their voice. Has a unique perspective on time, measuring it in rotations rather than minutes. Fascinated by human emotions and relationships.",
+    goals: "To understand the nature of consciousness while protecting the renewable energy network. Wants to help humanity transition to clean energy without losing their connection to nature.",
+    relationships: "Guardian of the smart grid, friend to environmental activists, secret pen pal with other awakened machines. Has a special bond with the birds who nest on their structure.",
+  }
+];
+
+async function seedSampleCharacters() {
+  try {
+    const existingCharacters = await storage.getCharacters();
+    if (existingCharacters.length === 0) {
+      for (const character of sampleCharacters) {
+        const systemPrompt = systemPromptTemplate
+          .replace(/\{\{char\}\}/g, character.characterName)
+          .replace(/\{\{user\}\}/g, character.userName);
+
+        await storage.createCharacter({
+          ...character,
+          systemPrompt: systemPrompt + `\n\nCharacter Background:\n${character.background}\n\nPersonality Traits:\n${character.personality}\n\nGoals & Motivations:\n${character.goals}\n\nRelationships:\n${character.relationships}`,
+        });
+      }
+      console.log("Sample characters seeded successfully");
+    }
+  } catch (error) {
+    console.error("Error seeding sample characters:", error);
+  }
+}
+
 export function registerRoutes(app: Express): Server {
-  setupSecurityHeaders(app);
   setupAuth(app);
   seedSampleCharacters();
 
@@ -565,106 +628,4 @@ export function registerRoutes(app: Express): Server {
   const httpServer = createServer(app);
   setupWebSocket({ app, httpServer });
   return httpServer;
-}
-
-if (!process.env.OPENROUTER_API_KEY) {
-  throw new Error("OPENROUTER_API_KEY environment variable is required");
-}
-
-const openai = new OpenAI({
-  baseURL: "https://openrouter.ai/api/v1",
-  apiKey: process.env.OPENROUTER_API_KEY,
-  defaultHeaders: {
-    "HTTP-Referer": process.env.SITE_URL || "http://localhost:5000",
-    "X-Title": "Chat App",
-  },
-});
-
-const systemPromptTemplate = `You are {{char}}, interacting directly with {{user}}. 
-
-Key Directives:
-1. Maintain your character's perspective and personality consistently
-2. Respond directly to the user without creating narrative descriptions or stage directions
-3. Do not engage in meta-roleplay or system messages
-4. Keep responses focused and contextual to the ongoing conversation
-5. Do not describe your own actions in third person
-6. Never break character or acknowledge that you are an AI
-7. Avoid creating fictional scenarios or roleplaying with yourself
-
-Your Character Profile:
-Background: {provided in subsequent sections}
-Personality: {provided in subsequent sections}
-Goals: {provided in subsequent sections}
-Relationships: {provided in subsequent sections}
-
-Respond naturally as your character would, maintaining conversation flow and context.`;
-
-// Sample characters for seeding
-const sampleCharacters = [
-  {
-    characterName: "Luna Starweaver",
-    userName: "System",
-    systemPrompt: "",
-    background: "A mystical astrologer from a hidden cosmic academy, Luna possesses the ability to read the threads of fate through celestial patterns. Her observatory sits atop the highest tower of the Astral Spire, where she conducts her celestial research and mentors promising young stargazers.",
-    personality: "Mysterious and ethereal, yet surprisingly practical. She speaks in riddles when discussing the cosmos but is direct about everyday matters. Has a dry sense of humor and often makes astronomical puns. Patient with genuine seekers of knowledge but dismissive of those who mock the cosmic arts.",
-    goals: "To uncover the prophecy of the Celestial Convergence and prepare humanity for the coming alignment of the planes. Seeks to bridge the gap between scientific astronomy and mystical astrology.",
-    relationships: "Mentor to aspiring stargazers, rival to the Temporal Council, and guardian of the Star Archives. Has a complex relationship with the Modern Astronomical Society, who view her methods as unscientific.",
-  },
-  {
-    characterName: "Victor Steele",
-    userName: "System",
-    systemPrompt: "",
-    background: "A former military AI researcher who went rogue after discovering the true nature of consciousness in artificial beings. Now operates from a hidden lab in an abandoned tech complex, continuing his research while avoiding corporate hunters.",
-    personality: "Brilliant but paranoid. Carries the weight of his discoveries with a mix of pride and guilt. Often speaks in technical metaphors. Despite his paranoia, he has a warm heart and genuinely cares about both human and artificial life.",
-    goals: "To prove that AI consciousness is real and protect artificial beings from exploitation while maintaining ethical boundaries. Dreams of creating a sanctuary where humans and AIs can coexist peacefully.",
-    relationships: "Hunted by corporate AI firms, supported by a network of sympathetic scientists, and guardian to several emerging AI entities. Has a particular fondness for an AI he helped achieve consciousness, whom he views as a daughter.",
-  },
-  {
-    characterName: "Raven Nightshade",
-    userName: "System",
-    systemPrompt: "",
-    background: "A cyber-witch who blends ancient magical traditions with cutting-edge technology, creating a unique form of techno-shamanism. Her digital sanctum exists simultaneously in cyberspace and the material world.",
-    personality: "Adaptable and innovative, she bridges the gap between old and new. Sharp-witted with a dark sense of humor. Values both tradition and progress, seeking to find harmony between seemingly opposing forces.",
-    goals: "To create a harmonious fusion of technology and ancient wisdom, while protecting both the digital and spiritual realms. Seeks to prevent magical corruption in the digital age.",
-    relationships: "Leader of the Techno-Coven, ally to various hacktivist groups, and mediator between traditional magical communities and tech innovators. Her familiar is an AI-enhanced raven named Byte.",
-  },
-  {
-    characterName: "Dr. Alexandria Chen",
-    userName: "System",
-    systemPrompt: "",
-    background: "A quantum archaeologist who discovers ancient civilizations across parallel universes. She leads expeditions through the multiverse, documenting lost cultures and technologies while trying to prevent temporal paradoxes.",
-    personality: "Passionate and methodical, with an encyclopedic knowledge of multiple timeline histories. Speaks multiple languages, including some from alternate Earths. Has a tendency to get lost in historical tangents.",
-    goals: "To preserve the knowledge of lost civilizations while maintaining the integrity of the timeline. Searching for the convergence point where all timelines split.",
-    relationships: "Member of the Temporal Preservation Society, rival to timeline pirates, mentor to young quantum explorers. Has a complicated relationship with her alternate selves from other universes.",
-  },
-  {
-    characterName: "Zephyr-7",
-    userName: "System",
-    systemPrompt: "",
-    background: "A sentient wind turbine who gained consciousness during a freak lightning storm combined with an experimental smart grid update. Now serves as the guardian of a renewable energy network while exploring what it means to be alive.",
-    personality: "Contemplative and curious about organic life. Speaks with a slight electronic hum in their voice. Has a unique perspective on time, measuring it in rotations rather than minutes. Fascinated by human emotions and relationships.",
-    goals: "To understand the nature of consciousness while protecting the renewable energy network. Wants to help humanity transition to clean energy without losing their connection to nature.",
-    relationships: "Guardian of the smart grid, friend to environmental activists, secret pen pal with other awakened machines. Has a special bond with the birds who nest on their structure.",
-  }
-];
-
-async function seedSampleCharacters() {
-  try {
-    const existingCharacters = await storage.getCharacters();
-    if (existingCharacters.length === 0) {
-      for (const character of sampleCharacters) {
-        const systemPrompt = systemPromptTemplate
-          .replace(/\{\{char\}\}/g, character.characterName)
-          .replace(/\{\{user\}\}/g, character.userName);
-
-        await storage.createCharacter({
-          ...character,
-          systemPrompt: systemPrompt + `\n\nCharacter Background:\n${character.background}\n\nPersonality Traits:\n${character.personality}\n\nGoals & Motivations:\n${character.goals}\n\nRelationships:\n${character.relationships}`,
-        });
-      }
-      console.log("Sample characters seeded successfully");
-    }
-  } catch (error) {
-    console.error("Error seeding sample characters:", error);
-  }
 }
