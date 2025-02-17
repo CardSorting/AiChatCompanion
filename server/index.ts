@@ -15,7 +15,7 @@ app.use((_req, res, next) => {
   // Content Security Policy
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://openrouter.ai/; img-src 'self' data: https:;"
   );
   next();
 });
@@ -56,7 +56,6 @@ app.use((req, res, next) => {
 (async () => {
   const server = registerRoutes(app);
 
-  
   if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
