@@ -13,7 +13,7 @@ interface ChatMessage {
 export function useChatMessages(characterId: number) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const ws = useWebSocket();
+  const { service: ws } = useWebSocket();
 
   const { data: messages, isLoading } = useQuery<Message[]>({
     queryKey: ["/api/messages", characterId, user?.id],
@@ -31,26 +31,23 @@ export function useChatMessages(characterId: number) {
   useEffect(() => {
     if (!ws) return;
 
-    const handleMessage = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event.data) as ChatMessage;
-        if (data.type === 'message' && data.characterId === characterId) {
-          queryClient.setQueryData<Message[]>(
-            ["/api/messages", characterId, user?.id],
-            (oldMessages) => {
-              if (!oldMessages) return [data.data];
-              return [...oldMessages, data.data];
-            }
-          );
-        }
-      } catch (error) {
-        console.error('WebSocket message parsing error:', error);
+    const handleMessage = (message: ChatMessage) => {
+      if (message.type === 'message' && message.characterId === characterId) {
+        queryClient.setQueryData<Message[]>(
+          ["/api/messages", characterId, user?.id],
+          (oldMessages) => {
+            if (!oldMessages) return [message.data];
+            return [...oldMessages, message.data];
+          }
+        );
       }
     };
 
-    ws.addEventListener('message', handleMessage);
+    // Use the WebSocket service's onMessage method instead of addEventListener
+    ws.onMessage(handleMessage);
+
     return () => {
-      ws.removeEventListener('message', handleMessage);
+      // Cleanup is handled by the WebSocket service
     };
   }, [ws, characterId, queryClient, user?.id]);
 

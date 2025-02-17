@@ -1,0 +1,38 @@
+ncaught TypeError: ws.addEventListener is not a function
+    at use-chat-messages.ts:51:8
+    at commitHookEffectListMount (chunk-RPCDYKBN.js?v=f818cbda:16915:34)
+    at commitPassiveMountOnFiber (chunk-RPCDYKBN.js?v=f818cbda:18156:19)
+    at commitPassiveMountEffects_complete (chunk-RPCDYKBN.js?v=f818cbda:18129:17)
+    at commitPassiveMountEffects_begin (chunk-RPCDYKBN.js?v=f818cbda:18119:15)
+    at commitPassiveMountEffects (chunk-RPCDYKBN.js?v=f818cbda:18109:11)
+    at flushPassiveEffectsImpl (chunk-RPCDYKBN.js?v=f818cbda:19490:11)
+    at flushPassiveEffects (chunk-RPCDYKBN.js?v=f818cbda:19447:22)
+    at commitRootImpl (chunk-RPCDYKBN.js?v=f818cbda:19416:13)
+    at commitRoot (chunk-RPCDYKBN.js?v=f818cbda:19277:13)Understand this errorAI
+chunk-RPCDYKBN.js?v=f818cbda:14032 The above error occurred in the <Chat> component:
+
+    at Chat (https://8f7e6b0b-8210-448b-b8a3-3ae9d8d8fe17-00-23l3dwm4t5qek.riker.replit.dev/src/pages/chat.tsx:32:32)
+    at Route (https://8f7e6b0b-8210-448b-b8a3-3ae9d8d8fe17-00-23l3dwm4t5qek.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=f818cbda:323:16)
+    at Switch (https://8f7e6b0b-8210-448b-b8a3-3ae9d8d8fe17-00-23l3dwm4t5qek.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=f818cbda:379:17)
+    at Router
+    at main
+    at div
+    at AuthProvider (https://8f7e6b0b-8210-448b-b8a3-3ae9d8d8fe17-00-23l3dwm4t5qek.riker.replit.dev/src/hooks/use-auth.tsx:26:32)
+    at QueryClientProvider (https://8f7e6b0b-8210-448b-b8a3-3ae9d8d8fe17-00-23l3dwm4t5qek.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=f818cbda:2805:3)
+    at App
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+logCapturedError @ chunk-RPCDYKBN.js?v=f818cbda:14032Understand this errorAI
+chunk-RPCDYKBN.js?v=f818cbda:9129 Uncaught TypeError: ws.addEventListener is not a function
+    at use-chat-messages.ts:51:8
+    at commitHookEffectListMount (chunk-RPCDYKBN.js?v=f818cbda:16915:34)
+    at commitPassiveMountOnFiber (chunk-RPCDYKBN.js?v=f818cbda:18156:19)
+    at commitPassiveMountEffects_complete (chunk-RPCDYKBN.js?v=f818cbda:18129:17)
+    at commitPassiveMountEffects_begin (chunk-RPCDYKBN.js?v=f818cbda:18119:15)
+    at commitPassiveMountEffects (chunk-RPCDYKBN.js?v=f818cbda:18109:11)
+    at flushPassiveEffectsImpl (chunk-RPCDYKBN.js?v=f818cbda:19490:11)
+    at flushPassiveEffects (chunk-RPCDYKBN.js?v=f818cbda:19447:22)
+    at commitRootImpl (chunk-RPCDYKBN.js?v=f818cbda:19416:13)
+    at commitRoot (chunk-RPCDYKBN.js?v=f818cbda:19277:13)Understand this errorAI
+websocket-service.ts:59 WebSocket connected successfully
