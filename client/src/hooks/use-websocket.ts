@@ -17,37 +17,20 @@ export function useWebSocket() {
 
     const connect = () => {
       try {
-        const origin = window.location.origin;
-        if (!origin) {
-          console.error('Failed to get origin from window.location');
-          return;
-        }
-
-        // Construct WebSocket URL based on environment
-        let wsUrl: string;
-        if (origin.includes('.replit.dev')) {
-          // For Replit environment
-          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
-        } else if (origin.startsWith('http://localhost')) {
-          // For local development
-          const port = window.location.port || '5000';
-          wsUrl = `ws://localhost:${port}/ws`;
-        } else {
-          // For other environments (e.g., production)
-          wsUrl = `${origin.replace(/^http/, 'ws')}/ws`;
-        }
+        // Get the current host from window.location
+        const host = window.location.host;
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${host}/ws`;
 
         console.log('Attempting WebSocket connection to:', wsUrl);
 
-        // Create WebSocket with credentials
-        const ws = new WebSocket(wsUrl, undefined, {withCredentials: true}); // Added withCredentials
+        const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
 
         ws.onopen = () => {
           console.log('WebSocket connected successfully');
           reconnectAttempts = 0;
 
-          // Set up heartbeat interval
           heartbeatInterval = setInterval(() => {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: 'pong' }));

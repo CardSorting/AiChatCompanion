@@ -42,7 +42,7 @@ let broadcastMessage: (message: any, characterId: number, excludeUserId?: number
 
 function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
   const wss = new WebSocketServer({ 
-    server: httpServer, 
+    server: httpServer,
     path: '/ws',
     verifyClient: async (info, cb) => {
       try {
@@ -55,22 +55,22 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
 
         const sessionParser = session({
           store: storage.sessionStore,
-          secret: process.env.SESSION_SECRET || 'your-secret-key',
+          secret: process.env.SESSION_SECRET || '',
           resave: false,
           saveUninitialized: false,
           cookie: {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            maxAge: 24 * 60 * 60 * 1000, // 24 hours
+            maxAge: 24 * 60 * 60 * 1000,
             path: '/',
             httpOnly: true
           },
           name: 'session'
         });
 
-        await new Promise((resolve) => {
+        await new Promise<void>((resolve) => {
           sessionParser(req as any, {} as any, () => {
-            resolve(undefined);
+            resolve();
           });
         });
 
@@ -101,7 +101,6 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
     });
   };
 
-  // WebSocket connection handler
   wss.on('connection', async (ws, req) => {
     try {
       if (!req.session?.passport?.user) {
@@ -112,6 +111,7 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
       const userId = req.session.passport.user;
       (ws as any).userId = userId;
 
+      // Remove existing socket if any
       const existingSocket = userSockets.get(userId);
       if (existingSocket) {
         existingSocket.close();
@@ -120,6 +120,7 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
 
       userSockets.set(userId, ws);
       await storage.updateUserOnlineStatus(userId, true);
+      console.log(`WebSocket connected for user ${userId}`);
 
       // Send initial heartbeat
       ws.send(JSON.stringify({ type: 'ping' }));
@@ -145,6 +146,7 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
         clearInterval(heartbeat);
         userSockets.delete(userId);
         await storage.updateUserOnlineStatus(userId, false);
+        console.log(`WebSocket disconnected for user ${userId}`);
       });
 
       ws.on('error', async (error) => {
@@ -265,6 +267,7 @@ async function seedSampleCharacters() {
   }
 }
 
+// Content Security Policy middleware
 const setupSecurityHeaders = (app: Express) => {
   app.use((req, res, next) => {
     // Content Security Policy
@@ -272,8 +275,8 @@ const setupSecurityHeaders = (app: Express) => {
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        // Allow WebSocket connections
-        "connect-src 'self' wss: https://openrouter.ai/api/",
+        // Allow WebSocket connections and OpenRouter API
+        "connect-src 'self' wss: ws: https://openrouter.ai/api/ https://*.replit.dev/",
         // Allow inline scripts and styles needed by the app
         "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
