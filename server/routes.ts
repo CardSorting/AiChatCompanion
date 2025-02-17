@@ -42,7 +42,7 @@ let broadcastMessage: (message: any, characterId: number, excludeUserId?: number
 
 function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
   const wss = new WebSocketServer({ 
-    server: httpServer, 
+    server: httpServer,
     path: '/ws',
     verifyClient: async (info, cb) => {
       try {
@@ -61,7 +61,7 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
           cookie: {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            maxAge: 24 * 60 * 60 * 1000, // 24 hours
+            maxAge: 24 * 60 * 60 * 1000 // 24 hours
           }
         });
 
@@ -108,15 +108,6 @@ function setupWebSocket({ app, httpServer }: SetupWebSocketParams) {
 
       const userId = req.session.passport.user;
       (ws as any).userId = userId;
-
-      const existingSocket = userSockets.get(userId);
-      if (existingSocket) {
-        existingSocket.close();
-        userSockets.delete(userId);
-      }
-
-      userSockets.set(userId, ws);
-      await storage.updateUserOnlineStatus(userId, true);
 
       // Send initial heartbeat
       ws.send(JSON.stringify({ type: 'ping' }));

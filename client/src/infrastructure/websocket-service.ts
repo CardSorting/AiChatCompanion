@@ -7,6 +7,7 @@ export class WebSocketServiceImpl implements WebSocketService {
   private reconnectAttempts = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private heartbeatInterval: NodeJS.Timeout | null = null;
+  private _isConnected = false;
 
   constructor(
     private readonly config: WebSocketConfig = {
@@ -19,8 +20,20 @@ export class WebSocketServiceImpl implements WebSocketService {
   private getWebSocketUrl(): string {
     const location = window.location;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = location.host;
-    return `${protocol}//${host}/ws`;
+    const host = location.host || location.hostname;
+
+    // Handle Replit environment
+    if (host.includes('.replit.dev')) {
+      return `${protocol}//${host}/ws`;
+    }
+
+    // Local development
+    const port = location.port || '5000';
+    return `${protocol}//${location.hostname}:${port}/ws`;
+  }
+
+  get isConnected(): boolean {
+    return this._isConnected;
   }
 
   async connect(): Promise<void> {
@@ -29,13 +42,14 @@ export class WebSocketServiceImpl implements WebSocketService {
       console.log('Attempting WebSocket connection to:', wsUrl);
 
       this.ws = new WebSocket(wsUrl);
-      
+
       this.ws.onopen = this.handleOpen.bind(this);
       this.ws.onmessage = this.handleMessage.bind(this);
       this.ws.onerror = this.handleError.bind(this);
       this.ws.onclose = this.handleClose.bind(this);
     } catch (error) {
       console.error('WebSocket connection error:', error);
+      this._isConnected = false;
       this.notifyConnectionChange(false);
       this.scheduleReconnect();
     }
@@ -44,6 +58,7 @@ export class WebSocketServiceImpl implements WebSocketService {
   private handleOpen(): void {
     console.log('WebSocket connected successfully');
     this.reconnectAttempts = 0;
+    this._isConnected = true;
     this.notifyConnectionChange(true);
     this.setupHeartbeat();
   }
@@ -63,12 +78,14 @@ export class WebSocketServiceImpl implements WebSocketService {
 
   private handleError(error: Event): void {
     console.error('WebSocket error:', error);
+    this._isConnected = false;
     this.notifyConnectionChange(false);
   }
 
   private handleClose(): void {
     console.log('WebSocket connection closed');
     this.cleanup();
+    this._isConnected = false;
     this.notifyConnectionChange(false);
     this.scheduleReconnect();
   }
@@ -101,7 +118,7 @@ export class WebSocketServiceImpl implements WebSocketService {
       );
       this.reconnectAttempts++;
       console.log(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts})`);
-      
+
       this.reconnectTimeout = setTimeout(() => {
         this.connect();
       }, delay);
