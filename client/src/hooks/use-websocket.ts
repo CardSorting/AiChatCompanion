@@ -8,7 +8,10 @@ export function useWebSocket() {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      console.log('WebSocket: No authenticated user, skipping connection');
+      return;
+    }
 
     let reconnectTimeout: NodeJS.Timeout | null = null;
     let heartbeatInterval: NodeJS.Timeout | null = null;
@@ -17,12 +20,14 @@ export function useWebSocket() {
 
     const connect = () => {
       try {
-        // Get the current host from window.location
-        const host = window.location.host;
+        // Get the current host and protocol from window.location
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const host = window.location.host;
         const wsUrl = `${protocol}//${host}/ws`;
 
-        console.log('Attempting WebSocket connection to:', wsUrl);
+        console.log('WebSocket attempting connection to:', wsUrl);
+        console.log('Current user:', user);
+        console.log('Document cookie:', document.cookie);
 
         const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
@@ -31,6 +36,10 @@ export function useWebSocket() {
           console.log('WebSocket connected successfully');
           reconnectAttempts = 0;
 
+          // Start heartbeat after connection is established
+          if (heartbeatInterval) {
+            clearInterval(heartbeatInterval);
+          }
           heartbeatInterval = setInterval(() => {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: 'pong' }));
@@ -41,6 +50,7 @@ export function useWebSocket() {
         ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
+            console.log('WebSocket message received:', data);
             if (data.type === 'ping') {
               ws.send(JSON.stringify({ type: 'pong' }));
             }
@@ -51,11 +61,13 @@ export function useWebSocket() {
 
         ws.onerror = (error) => {
           console.error('WebSocket error:', error);
+          wsRef.current = null;
+
           if (reconnectAttempts === 0) {
             toast({
               variant: "destructive",
               title: "Connection Error",
-              description: "Failed to connect to chat server. Some features may be limited.",
+              description: "Failed to connect to chat server. Attempting to reconnect...",
             });
           }
         };
@@ -91,10 +103,11 @@ export function useWebSocket() {
 
       } catch (error) {
         console.error('WebSocket connection error:', error);
+        wsRef.current = null;
         toast({
           variant: "destructive",
           title: "Connection Error",
-          description: "Failed to connect to chat server. Some features may be limited.",
+          description: "Failed to connect to chat server. Please refresh the page.",
         });
       }
     };
